@@ -50,46 +50,72 @@ namespace unload
         // Sets default values from video and shows the window
         public async void GetVideoInfoAndShow()
         {
-            tblFilePath.Text = filePath;
-            tblOutputFolderPath.Text = targetDirectory;
+            try
+            {
+                tblFilePath.Text = filePath;
+                tblOutputFolderPath.Text = targetDirectory;
 
-            // Reads video file info
-            IMediaInfo info = await FFmpeg.GetMediaInfo(filePath);
+                // Reads video file info
+                IMediaInfo info = await FFmpeg.GetMediaInfo(filePath);
+                IVideoStream? stream = info.VideoStreams.FirstOrDefault();
+                if (stream == null) throw new InvalidOperationException("The selected file contains no video streams.");
 
-            fileFramerate = info.VideoStreams.First().Framerate;
-            txtFramesPerSecond.Text = fileFramerate.ToString();
+                fileFramerate = stream.Framerate;
+                txtFramesPerSecond.Text = fileFramerate.ToString();
 
-            fileDuration = info.VideoStreams.First().Duration;
+                fileDuration = stream.Duration;
 
-            // Shows and formats times
-            txtEndTimeH.Text = $"{fileDuration.Hours:00}";
-            txtEndTimeM.Text = $"{fileDuration.Minutes:00}";
-            txtEndTimeS.Text = $"{fileDuration.Seconds:00}";
-            txtEndTimeMS.Text = $"{fileDuration.Milliseconds:000}";
+                // Shows and formats times
+                txtEndTimeH.Text = $"{fileDuration.Hours:00}";
+                txtEndTimeM.Text = $"{fileDuration.Minutes:00}";
+                txtEndTimeS.Text = $"{fileDuration.Seconds:00}";
+                txtEndTimeMS.Text = $"{fileDuration.Milliseconds:000}";
 
-            Show();
+                Show();
+            }
+            catch (Exception ex)
+            {
+                startWindow.gridContainer.IsEnabled = true;
+                Graceful.ShowWarning(
+                    "Failed to read video information. Make sure the file is valid and FFmpeg is configured correctly.",
+                    "Error",
+                    ex);
+                Close();
+            }
         }
 
         // Reads user start time values and returns it as a timespan
-        private TimeSpan GetStartTime()
+        private bool TryGetStartTime(out TimeSpan value, bool showMessage = true)
         {
-            int hours = int.Parse(txtStartTimeH.Text);
-            int minutes = int.Parse(txtStartTimeM.Text);
-            int seconds = int.Parse(txtStartTimeS.Text);
-            int milliseconds = int.Parse(txtStartTimeMS.Text);
+            value = TimeSpan.Zero;
 
-            return new TimeSpan(0, hours, minutes, seconds, milliseconds);
+            if (!Graceful.TryGetInt(txtStartTimeH, "start time hours", out int hours, 0, null, showMessage) ||
+                !Graceful.TryGetInt(txtStartTimeM, "start time minutes", out int minutes, 0, 59, showMessage) ||
+                !Graceful.TryGetInt(txtStartTimeS, "start time seconds", out int seconds, 0, 59, showMessage) ||
+                !Graceful.TryGetInt(txtStartTimeMS, "start time milliseconds", out int milliseconds, 0, 999, showMessage))
+            {
+                return false;
+            }
+
+            value = new TimeSpan(0, hours, minutes, seconds, milliseconds);
+            return true;
         }
 
         // Reads user end time values and returns it as a timespan
-        private TimeSpan GetEndTime()
+        private bool TryGetEndTime(out TimeSpan value, bool showMessage = true)
         {
-            int hours = int.Parse(txtEndTimeH.Text);
-            int minutes = int.Parse(txtEndTimeM.Text);
-            int seconds = int.Parse(txtEndTimeS.Text);
-            int milliseconds = int.Parse(txtEndTimeMS.Text);
+            value = TimeSpan.Zero;
 
-            return new TimeSpan(0, hours, minutes, seconds, milliseconds);
+            if (!Graceful.TryGetInt(txtEndTimeH, "end time hours", out int hours, 0, null, showMessage) ||
+                !Graceful.TryGetInt(txtEndTimeM, "end time minutes", out int minutes, 0, 59, showMessage) ||
+                !Graceful.TryGetInt(txtEndTimeS, "end time seconds", out int seconds, 0, 59, showMessage) ||
+                !Graceful.TryGetInt(txtEndTimeMS, "end time milliseconds", out int milliseconds, 0, 999, showMessage))
+            {
+                return false;
+            }
+
+            value = new TimeSpan(0, hours, minutes, seconds, milliseconds);
+            return true;
         }
 
         // Ensures start time textbox values are in the right range and format
@@ -104,8 +130,10 @@ namespace unload
             TextBoxValidator.ClampInteger(txtStartTimeS, 0, 59, "00");
             TextBoxValidator.ClampInteger(txtStartTimeMS, 0, 999, "000");
 
-            TimeSpan startTime = GetStartTime();
-            TimeSpan endTime = GetEndTime();
+            if (!TryGetStartTime(out TimeSpan startTime, false) || !TryGetEndTime(out TimeSpan endTime, false))
+            {
+                return;
+            }
 
             // Ensure start time is not later than the total video time
             if (startTime > fileDuration)
@@ -138,8 +166,10 @@ namespace unload
             TextBoxValidator.ClampInteger(txtEndTimeS, 0, 59);
             TextBoxValidator.ClampInteger(txtEndTimeMS, 0, 999, "000");
 
-            TimeSpan startTime = GetStartTime();
-            TimeSpan endTime = GetEndTime();
+            if (!TryGetStartTime(out TimeSpan startTime, false) || !TryGetEndTime(out TimeSpan endTime, false))
+            {
+                return;
+            }
 
             // Ensure end time is not later than the total video time
             if (endTime > fileDuration)
@@ -168,65 +198,103 @@ namespace unload
 
         private void btnConvert_Click(object sender, RoutedEventArgs e)
         {
-            // Check if _frames directory exists, otherwise create it
-            if (Directory.Exists(targetDirectory))
+            try
             {
-                Directory.Delete(targetDirectory, true);
-            }
-
-            Directory.CreateDirectory(targetDirectory);
-
-            // Get user conversion settings
-            TimeSpan startTime = GetStartTime();
-            TimeSpan endTime = GetEndTime();
-            int width = int.Parse(txtFrameWidth.Text);
-            int height = int.Parse(txtFrameHeight.Text);
-            double fps = double.Parse(txtFramesPerSecond.Text);
-            int expectedFrames = (int)(fps * (endTime - startTime).TotalSeconds);
-
-            ConversionInfo info = new(Path.GetFileName(filePath), fps, expectedFrames);
-
-            // Save user conversion string into a file in json format
-            string jsonString = JsonSerializer.Serialize(info);
-            File.WriteAllText(Path.Join(targetDirectory, "conversion-info.json"), jsonString);
-
-            // Show a progress window and hide this window
-            ProgressWindow progress = new("Converting video to images", startWindow);
-
-            progress.Show();
-            Visibility = Visibility.Hidden;
-
-            void onProgress(double percentage) => progress.percentage = percentage;
-
-            Thread thread = new(async () =>
-            {
-                try
+                // Check if _frames directory exists, otherwise create it
+                if (Directory.Exists(targetDirectory))
                 {
-                    await VideoProcessor.ConvertToImageSequence(filePath, targetDirectory, startTime, endTime, width,
-                        height, fps, progress.cts, onProgress);
+                    Directory.Delete(targetDirectory, true);
                 }
-                catch (OperationCanceledException)
+
+                Directory.CreateDirectory(targetDirectory);
+
+                // Get user conversion settings
+                if (!TryGetStartTime(out TimeSpan startTime) ||
+                    !TryGetEndTime(out TimeSpan endTime) ||
+                    !Graceful.TryGetInt(txtFrameWidth, "frame width", out int width, 1) ||
+                    !Graceful.TryGetInt(txtFrameHeight, "frame height", out int height, 1) ||
+                    !Graceful.TryGetDouble(txtFramesPerSecond, "frames per second", out double fps, 0.0001))
                 {
-                    Dispatcher.Invoke(() =>
+                    return;
+                }
+
+                int expectedFrames = (int)(fps * (endTime - startTime).TotalSeconds);
+                ProjectInfo info = new(Path.GetFileName(filePath), fps, expectedFrames);
+
+                // Save project info into a file in json format
+                string jsonString = JsonSerializer.Serialize(info);
+                File.WriteAllText(Path.Join(targetDirectory, "project.json"), jsonString);
+
+                // Create frames subdirectory
+                string framesDirectory = Path.Join(targetDirectory, "frames");
+                Directory.CreateDirectory(framesDirectory);
+
+                // Show a progress window and hide this window
+                ProgressWindow progress = new("Converting video to images", startWindow);
+
+                progress.Show();
+                Visibility = Visibility.Hidden;
+
+                void onProgress(double percentage) => progress.percentage = percentage;
+
+                Thread thread = new(async () =>
+                {
+                    bool conversionSucceeded = false;
+                    bool conversionCanceled = false;
+                    Exception? conversionException = null;
+
+                    try
                     {
-                        progress.Close();
-                        Visibility = Visibility.Visible;
-                    });
-                }
-                finally
-                {
+                        await VideoProcessor.ConvertToImageSequence(filePath, framesDirectory, startTime, endTime, width,
+                            height, fps, progress.cts, onProgress);
+                        conversionSucceeded = true;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        conversionCanceled = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        conversionException = ex;
+                    }
+
                     Dispatcher.Invoke(() =>
                     {
                         progress.cts.Dispose();
-                        progress.Close();
-                        Close();
-                        onFinished();
-                    });
-                }
-            });
+                        if (progress.IsVisible)
+                        {
+                            progress.Close();
+                        }
 
-            thread.IsBackground = true;
-            thread.Start();
+                        if (conversionSucceeded)
+                        {
+                            Close();
+                            onFinished();
+                            return;
+                        }
+
+                        Visibility = Visibility.Visible;
+
+                        if (!conversionCanceled && conversionException != null)
+                        {
+                            Graceful.ShowWarning(
+                                "Failed to convert the video to frames. Please adjust settings and try again.",
+                                "Error",
+                                conversionException);
+                        }
+                    });
+                });
+
+                thread.IsBackground = true;
+                thread.Start();
+            }
+            catch (Exception ex)
+            {
+                Graceful.ShowWarning(
+                    "Couldn't start conversion. Please verify the selected settings and output directory.",
+                    "Error",
+                    ex);
+            }
         }
 
         // Closes the conversion window and re-enables the main window
@@ -319,7 +387,12 @@ namespace unload
         // Ensure picked framerate isn't higher than the video framerate
         private void txtFramesPerSecond_LostFocus(object sender, RoutedEventArgs e)
         {
-            if (double.Parse(txtFramesPerSecond.Text) > fileFramerate)
+            if (!Graceful.TryGetDouble(txtFramesPerSecond, "frames per second", out double fps, 0.0001))
+            {
+                return;
+            }
+
+            if (fps > fileFramerate)
             {
                 txtFramesPerSecond.Text = fileFramerate.ToString();
             }

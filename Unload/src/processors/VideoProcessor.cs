@@ -28,15 +28,19 @@ namespace unload
         {
             // Reads in the video file
             IMediaInfo info = await FFmpeg.GetMediaInfo(inputPath).ConfigureAwait(false);
-            IVideoStream videoStream = info.VideoStreams.First();
+            IVideoStream? videoStream = info.VideoStreams.FirstOrDefault();
+            if (videoStream == null) throw new InvalidOperationException("The selected file contains no video streams.");
 
             // Prepares for converting every video frame to an image
             IConversion conversion = FFmpeg.Conversions.New()
                 .AddStream(videoStream)
+                .AddParameter("-hwaccel auto", ParameterPosition.PreInput)
                 .AddParameter($"-ss {startTime}", ParameterPosition.PreInput)
                 .AddParameter($"-to {endTime}")
                 .AddParameter($"-s {frameWidth}x{frameHeight}")
-                .AddParameter("-q:v 3")
+                .AddParameter("-an -sn -dn")
+                .AddParameter("-threads 0")
+                .AddParameter("-q:v 5")
                 .SetFrameRate(fps)
                 .SetVideoSyncMethod(VideoSyncMethod.cfr)
                 .SetOutput(Path.Join(outputPath, "%d.jpg"));

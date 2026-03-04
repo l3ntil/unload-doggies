@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:unload"
         mc:Ignorable="d"
-        Title="Unload" Height="750" Width="1330" MinHeight="670" MinWidth="1100" WindowStartupLocation="CenterScreen" Style="{DynamicResource CustomWindowStyle}" Background="{DynamicResource bgDark}" Icon="../../icon/icon_32.png" Closing="Window_Closing">
+        Title="Unload-Doggies" Height="750" Width="1330" MinHeight="670" MinWidth="1100" WindowStartupLocation="CenterScreen" Style="{DynamicResource CustomWindowStyle}" Background="{DynamicResource bgDark}" Icon="../../icon/icon_32.png" Closing="Window_Closing">
     <Window.TaskbarItemInfo>
         <TaskbarItemInfo/>
     </Window.TaskbarItemInfo>
@@ -112,6 +112,8 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition/>
@@ -138,8 +140,12 @@
                     <Label Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="2" Content="Right" Margin="0,0,0,0" HorizontalContentAlignment="Center" IsEnabled="{Binding ElementName=sliderCropRight, Path=IsEnabled}"/>
                     <Slider Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" x:Name="sliderCropLeft" Margin="5,0,5,0" ValueChanged="slidersCropping_OnValueChanged" Maximum="100"/>
                     <Slider Grid.Row="5" Grid.Column="2" Grid.ColumnSpan="2" x:Name="sliderCropRight" Margin="5,0,5,0" ValueChanged="slidersCropping_OnValueChanged" Maximum="100"/>
-                    <Button Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" x:Name="btnResetCrop" Margin="0,5,5,0" Content="Reset Crop" Click="btnResetCrop_Click"/>
-                    <Button Grid.Row="6" Grid.Column="2" Grid.ColumnSpan="2" x:Name="btnCheckSimilarity" Margin="5,5,0,0" Content="Check Similarity" Click="btnCheckSimilarity_Click"/>
+                    <Label Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Content="Min Frames" Margin="0,5,0,0" HorizontalContentAlignment="Center" IsEnabled="{Binding ElementName=txtPickedMinFrames, Path=IsEnabled}"/>
+                    <Label Grid.Row="6" Grid.Column="2" Grid.ColumnSpan="2" Content="Max Frames" Margin="0,5,0,0" HorizontalContentAlignment="Center" IsEnabled="{Binding ElementName=txtPickedMaxFrames, Path=IsEnabled}"/>
+                    <TextBox Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2" x:Name="txtPickedMinFrames" Margin="5,0,5,0" Text="1" HorizontalContentAlignment="Right" LostFocus="txtPickedMinMaxFrames_LostFocus"/>
+                    <TextBox Grid.Row="7" Grid.Column="2" Grid.ColumnSpan="2" x:Name="txtPickedMaxFrames" Margin="5,0,5,0" Text="0" HorizontalContentAlignment="Right" LostFocus="txtPickedMinMaxFrames_LostFocus"/>
+                    <Button Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="2" x:Name="btnResetCrop" Margin="0,5,5,0" Content="Reset Crop" Click="btnResetCrop_Click"/>
+                    <Button Grid.Row="8" Grid.Column="2" Grid.ColumnSpan="2" x:Name="btnCheckSimilarity" Margin="5,5,0,0" Content="Check Similarity" Click="btnCheckSimilarity_Click"/>
                 </Grid>
             </GroupBox>
             <GroupBox Grid.Row="2" x:Name="groupFrameCount" Header="Frame Count" Margin="0,10,0,0">
@@ -229,6 +235,7 @@
                         <RowDefinition Height="auto"/>
                         <RowDefinition Height="auto"/>
                         <RowDefinition Height="auto"/>
+                        <RowDefinition Height="auto"/>
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="3*"/>
@@ -238,7 +245,15 @@
                     <TextBox Grid.Row="1" Grid.Column="1" x:Name="txtStepSize" Margin="0,0,0,5" Text="250" HorizontalContentAlignment="Right"/>
                     <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxSnapLoads" Margin="0,0,0,5" Content="Snap to detected loads" HorizontalAlignment="Left" VerticalContentAlignment="Center" Checked="cbxSnapLoads_CheckedChanged" Unchecked="cbxSnapLoads_CheckedChanged" IsChecked="True"/>
                     <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxSaveLoadDetectionSettings" Margin="0,0,0,10" Content="Save load detection settings" HorizontalAlignment="Left" VerticalContentAlignment="Center" IsChecked="False"/>
-                    <Button Grid.Row="4" Grid.ColumnSpan="2" Content="Close and Return to Start Window" x:Name="btnStartWindow" Click="btnStartWindow_Click"/>
+                    <Grid Grid.Row="4" Grid.ColumnSpan="2" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1*"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Content="Save" x:Name="btnSaveState" Margin="0,0,5,0" Click="btnSaveState_Click"/>
+                        <Button Grid.Column="1" Content="Load" x:Name="btnLoadState" Margin="5,0,0,0" Click="btnLoadState_Click"/>
+                    </Grid>
+                    <Button Grid.Row="5" Grid.ColumnSpan="2" Content="Close and Return to Start Window" x:Name="btnStartWindow" Click="btnStartWindow_Click"/>
                 </Grid>
             </GroupBox>
         </Grid>

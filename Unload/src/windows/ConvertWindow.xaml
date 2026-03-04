@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:unload"
         mc:Ignorable="d"
-        Title="Unload" Height="auto" Width="470" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStyle="None" WindowStartupLocation="CenterOwner" Background="{DynamicResource bgDark}">
+        Title="Unload-Doggies" Height="auto" Width="470" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStyle="None" WindowStartupLocation="CenterOwner" Background="{DynamicResource bgDark}">
     <Grid>
         <Grid Margin="10,10,10,10">
             <Grid.RowDefinitions>
@@ -29,7 +29,7 @@
             <Label Grid.Row="3" Grid.Column="0" Content="End Time:" Margin="0,0,10,5"/>
 
             <TextBlock Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="4" x:Name="tblFilePath" Text="C:\Video\my-video.mp4" Margin="0,0,0,5" VerticalAlignment="Top" TextTrimming="CharacterEllipsis"/>
-            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" x:Name="tblOutputFolderPath" Text="C:\Video\my-video_frames" Margin="0,0,0,10" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" x:Name="tblOutputFolderPath" Text="C:\Video\my-video" Margin="0,0,0,10" TextTrimming="CharacterEllipsis"/>
             <Grid Grid.Row="2" Grid.Column="1" x:Name="gridStartTime" Margin="0,0,10,5">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="4*"/>

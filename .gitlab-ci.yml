@@ -1,0 +1,52 @@
+stages: [build, release]
+
+.build:
+  stage: build
+  image: mcr.microsoft.com/dotnet/sdk:8.0
+  script:
+    - dotnet publish Unload/Unload.csproj -c $CONFIG -r win-x64 --self-contained -o ./publish
+    - apt-get update -qq && apt-get install -yqq zip
+    - cd publish && zip -r ../Unload-Doggies-${SUFFIX}.zip .
+  artifacts:
+    paths:
+      - Unload-Doggies-${SUFFIX}.zip
+
+build-debug:
+  extends: .build
+  variables:
+    CONFIG: Debug
+    SUFFIX: debug
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: on_success
+  artifacts:
+    expire_in: 7 days
+
+build-release:
+  extends: .build
+  variables:
+    CONFIG: Release
+    SUFFIX: release
+  rules:
+    - if: $CI_COMMIT_TAG
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs: [build-release]
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - apk add --quiet git
+    - PREV_TAG=$(git tag --sort=-v:refname | sed -n '2p')
+    - 'RANGE=${PREV_TAG:+$PREV_TAG..}$CI_COMMIT_TAG'
+    - DESCRIPTION=$(git log --oneline "$RANGE")
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: $CI_COMMIT_TAG
+    description: $DESCRIPTION
+    assets:
+      links:
+        - name: Unload-Doggies-release.zip
+          url: ${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/Unload-Doggies-release.zip?job=build-release

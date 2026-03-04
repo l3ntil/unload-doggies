@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:unload"
         mc:Ignorable="d"
-        Title="Unload" Height="auto" Width="360" ResizeMode="NoResize" SizeToContent="Height" ShowInTaskbar="False" WindowStyle="None" WindowStartupLocation="CenterOwner" Background="{DynamicResource bgDark}" Closed="Window_Closed">
+        Title="Unload-Doggies" Height="auto" Width="360" ResizeMode="NoResize" SizeToContent="Height" ShowInTaskbar="False" WindowStyle="None" WindowStartupLocation="CenterOwner" Background="{DynamicResource bgDark}" Closed="Window_Closed">
     <Grid>
         <Grid Margin="10,10,10,10">
             <Grid.RowDefinitions>

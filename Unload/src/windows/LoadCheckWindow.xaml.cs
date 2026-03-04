@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -25,12 +26,14 @@ namespace unload
         private bool returningToMainWindow;
 
         private readonly int largeStepSize = 100;
+        private readonly HashSet<string> shownFrameWarnings = new();
 
         public int LoadNumber
         {
             get => loadIndex + 1;
             set
             {
+                EnsureAtLeastOneDetectedLoad(false);
                 loadIndex = Math.Clamp(value, 1, project.DetectedLoads.Count) - 1;
                 ShowLoadScreen(loadIndex);
                 ShowLoadInfo(loadIndex);
@@ -43,6 +46,7 @@ namespace unload
             get => startFrame;
             set
             {
+                EnsureAtLeastOneDetectedLoad(false);
                 startFrame = Math.Clamp(value, 1, project.totalFrames);
                 ShowStartFrame(startFrame);
 
@@ -62,6 +66,7 @@ namespace unload
             get => endFrame;
             set
             {
+                EnsureAtLeastOneDetectedLoad(false);
                 endFrame = Math.Clamp(value, 1, project.totalFrames);
                 ShowEndFrame(endFrame);
 
@@ -110,12 +115,57 @@ namespace unload
             txtEndFrame.PreviewTextInput += TextBoxValidator.ForceInteger;
             txtStepSize.PreviewTextInput += TextBoxValidator.ForceInteger;
 
+            EnsureAtLeastOneDetectedLoad(true);
             UpdateDetectedLoads();
 
             DetectedLoad firstLoad = project.DetectedLoads[0];
             LoadNumber = 1;
             StartFrame = firstLoad.StartFrame;
             EndFrame = firstLoad.EndFrame;
+        }
+
+        private void EnsureAtLeastOneDetectedLoad(bool showWarning)
+        {
+            if (project.DetectedLoads.Count > 0)
+            {
+                return;
+            }
+
+            project.DetectedLoads.Add(new DetectedLoad(1, 1, 1));
+            loadIndex = 0;
+
+            if (showWarning)
+            {
+                Graceful.ShowWarning(
+                    "No detected loads were available. A placeholder load was created so you can continue.",
+                    "Warning");
+            }
+        }
+
+        private void WarnFrameLoadIssue(string context, int frameIndex, Exception ex)
+        {
+            string warningKey = $"{context}:{frameIndex}";
+            if (shownFrameWarnings.Add(warningKey))
+            {
+                Graceful.ShowWarning(
+                    $"Failed to load frame {frameIndex} for {context}.",
+                    "Warning",
+                    ex);
+            }
+        }
+
+        private void SetFrameImage(Image imageControl, int frameIndex, string context)
+        {
+            try
+            {
+                Uri imageUri = new(Path.Join(project.framesDirectory, $"{frameIndex}.jpg"));
+                imageControl.Source = new BitmapImage(imageUri);
+            }
+            catch (Exception ex)
+            {
+                imageControl.Source = null;
+                WarnFrameLoadIssue(context, frameIndex, ex);
+            }
         }
 
         private void ShowLoadScreen(int loadIndex)
@@ -127,14 +177,11 @@ namespace unload
 
         private void ShowStartFrame(int frameIndex)
         {
-            Uri startFrame = new(Path.Join(project.framesDirectory, $"{frameIndex}.jpg"));
-            imgStartFrame.Source = new BitmapImage(startFrame);
-
-            Uri startFrameBefore = new(Path.Join(project.framesDirectory, $"{frameIndex - 1}.jpg"));
+            SetFrameImage(imgStartFrame, frameIndex, "load start");
 
             if (frameIndex > 1)
             {
-                imgStartFrameBefore.Source = new BitmapImage(startFrameBefore);
+                SetFrameImage(imgStartFrameBefore, frameIndex - 1, "frame before load start");
             }
             else
             {
@@ -144,14 +191,11 @@ namespace unload
 
         private void ShowEndFrame(int frameIndex)
         {
-            Uri endFrame = new(Path.Join(project.framesDirectory, $"{frameIndex}.jpg"));
-            imgEndFrame.Source = new BitmapImage(endFrame);
-
-            Uri endFrameAfter = new(Path.Join(project.framesDirectory, $"{frameIndex + 1}.jpg"));
+            SetFrameImage(imgEndFrame, frameIndex, "load end");
 
             if (frameIndex < project.totalFrames)
             {
-                imgEndFrameAfter.Source = new BitmapImage(endFrameAfter);
+                SetFrameImage(imgEndFrameAfter, frameIndex + 1, "frame after load end");
             }
             else
             {
@@ -169,12 +213,23 @@ namespace unload
 
         private void UpdateDetectedLoads()
         {
+            EnsureAtLeastOneDetectedLoad(false);
             project.OrderLoads();
             lbxLoads.ItemsSource = new ObservableCollection<DetectedLoad>(project.DetectedLoads);
             sliderTimeline.Maximum = project.DetectedLoads.Count;
+            loadIndex = Math.Clamp(loadIndex, 0, project.DetectedLoads.Count - 1);
         }
 
-        private int GetStepSizeFrames() => (int)(project.fps / (1000 / int.Parse(txtStepSize.Text)));
+        private int GetStepSizeFrames()
+        {
+            if (!Graceful.TryGetInt(txtStepSize, "adjustment step size", out int milliseconds, 1, null, false))
+            {
+                return 1;
+            }
+
+            double frames = project.fps / (1000d / milliseconds);
+            return Math.Max(1, (int)Math.Round(frames));
+        }
 
         private void btnBack_Click(object sender, RoutedEventArgs e) => LoadNumber--;
 
@@ -247,8 +302,21 @@ namespace unload
 
         private void SaveSettings()
         {
-            Settings.Default.LargeAdjustmentStepSize = int.Parse(txtStepSize.Text);
-            Settings.Default.Save();
+            if (!Graceful.TryGetInt(txtStepSize, "adjustment step size", out int stepSize, 1))
+            {
+                return;
+            }
+
+            Settings.Default.LargeAdjustmentStepSize = stepSize;
+
+            try
+            {
+                Settings.Default.Save();
+            }
+            catch (Exception ex)
+            {
+                Graceful.ShowWarning("Failed to save load-check settings.", "Warning", ex);
+            }
         }
 
         private void Window_Closing(object sender, CancelEventArgs e)
@@ -257,7 +325,7 @@ namespace unload
 
             mainWindow.Close();
 
-            if (mainWindow != null) e.Cancel = true;
+            if (mainWindow.IsVisible) e.Cancel = true;
             SaveSettings();
         }
 

@@ -19,22 +19,20 @@ namespace unload
         private class PreviousVideo
         {
             public string FileName { get; set; }
-            public string FramesDirectory { get; set; }
+            public string ProjectDirectory { get; set; }
             public DateTime LastOpened { get; set; }
 
-            public PreviousVideo(string fileName, string framesDirectory, DateTime lastOpened)
+            public PreviousVideo(string fileName, string projectDirectory, DateTime lastOpened)
             {
                 FileName = fileName;
-                FramesDirectory = framesDirectory;
+                ProjectDirectory = projectDirectory;
                 LastOpened = lastOpened;
             }
         }
 
         public string? workingDirectory;
 
-        private const string FRAMES_SUFFIX = "_frames";
-
-        private ObservableCollection<PreviousVideo> previousVideos;
+        private ObservableCollection<PreviousVideo> previousVideos = new();
 
         public StartWindow()
         {
@@ -51,10 +49,32 @@ namespace unload
                 string message = "Failed to initialize FFMpeg. Make sure ffmpeg.exe and ffprobe.exe are located in the ffmpeg folder of this application.";
                 MessageBox.Show(message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 Application.Current.Shutdown();
+                return;
             }
 
-            PreviousVideo[] previousVideosArray = JsonConvert.DeserializeObject<PreviousVideo[]>(Settings.Default.PreviousVideos);
-            previousVideos = new(previousVideosArray);
+            try
+            {
+                PreviousVideo[]? previousVideosArray = JsonConvert.DeserializeObject<PreviousVideo[]>(Settings.Default.PreviousVideos);
+                previousVideos = new(previousVideosArray ?? Array.Empty<PreviousVideo>());
+            }
+            catch (Exception ex)
+            {
+                previousVideos = new();
+                try
+                {
+                    Settings.Default.PreviousVideos = "[]";
+                    Settings.Default.Save();
+                }
+                catch
+                {
+                    // Keep running with an empty in-memory list even if settings persistence fails.
+                }
+
+                Graceful.ShowWarning(
+                    "Your recent videos list was corrupted and has been reset.",
+                    "Warning",
+                    ex);
+            }
 
             if (previousVideos.Count > 0)
             {
@@ -66,30 +86,43 @@ namespace unload
                 lblNoPreviousVideos.Visibility = Visibility.Visible;
             }
 
-            workingDirectory = Settings.Default.WorkingDirectory;
-            if (workingDirectory.Length == 0) workingDirectory = null;
+            workingDirectory = string.IsNullOrWhiteSpace(Settings.Default.WorkingDirectory)
+                ? null
+                : Settings.Default.WorkingDirectory;
         }
 
-        public void LoadProject(string framesDirectory)
+        public void LoadProject(string projectDirectory)
         {
-            string infoPath = Path.Join(framesDirectory, "conversion-info.json");
+            string infoPath = Path.Join(projectDirectory, "project.json");
 
-            // Check if conversion info file can be found
+            // Check if project info file can be found
             if (!File.Exists(infoPath))
             {
-                string message = "Couldn't find \"conversion-info.json\" in frames folder. Please convert the video again.";
+                string message = "Couldn't find \"project.json\" in project folder. Please convert the video again.";
                 MessageBox.Show(message, "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
 
                 return;
             }
 
-            string jsonString = File.ReadAllText(infoPath);
-            ConversionInfo? info = JsonConvert.DeserializeObject<ConversionInfo>(jsonString);
+            ProjectInfo? info;
+            try
+            {
+                string jsonString = File.ReadAllText(infoPath);
+                info = JsonConvert.DeserializeObject<ProjectInfo>(jsonString);
+            }
+            catch (Exception ex)
+            {
+                Graceful.ShowWarning(
+                    "Couldn't read \"project.json\" in the project folder. Please convert the video again.",
+                    "Warning",
+                    ex);
+                return;
+            }
 
-            // Check if conversion info contains data
+            // Check if project info contains data
             if (info == null)
             {
-                string message = "Couldn't read \"conversion-info.json\" in frames folder. The file might be corrupted. Please convert the video again.";
+                string message = "Couldn't read \"project.json\" in project folder. The file might be corrupted. Please convert the video again.";
                 MessageBox.Show(message, "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
 
                 return;
@@ -99,14 +132,27 @@ namespace unload
             double fps = info.FPS;
             int totalFrames = info.ExpectedFrames;
 
-            // Check if the same amount of converted images are found as the video has frames s(1 missing or 1 extra seems normal)
+            string framesDirectory = Path.Join(projectDirectory, "frames");
+
+            // Check if the same amount of converted images are found as the video has frames (1 missing or 1 extra seems normal)
             if (!File.Exists(Path.Join(framesDirectory, (totalFrames - 1).ToString() + ".jpg")))
             {
                 string message = "Warning, fewer converted frames are found than expected. This could mean that the video has dropped frames.";
                 MessageBox.Show(message, "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
-            totalFrames = Directory.GetFiles(framesDirectory, "*.jpg").Length;
+            try
+            {
+                totalFrames = Directory.GetFiles(framesDirectory, "*.jpg").Length;
+            }
+            catch (Exception ex)
+            {
+                Graceful.ShowWarning(
+                    "Couldn't read frame images in the project's frames folder.",
+                    "Warning",
+                    ex);
+                return;
+            }
 
             if (fileName != null)
             {
@@ -119,18 +165,28 @@ namespace unload
                 }
                 else
                 {
-                    PreviousVideo previousVideo = new(fileName, framesDirectory, DateTime.Now);
+                    PreviousVideo previousVideo = new(fileName, projectDirectory, DateTime.Now);
                     previousVideos.Add(previousVideo);
                 }
 
                 previousVideos = new(previousVideos.OrderByDescending(i => i.LastOpened).Take(5).ToList());
 
-                Settings.Default.PreviousVideos = JsonConvert.SerializeObject(previousVideos);
-                Settings.Default.Save();
+                try
+                {
+                    Settings.Default.PreviousVideos = JsonConvert.SerializeObject(previousVideos);
+                    Settings.Default.Save();
+                }
+                catch (Exception ex)
+                {
+                    Graceful.ShowWarning(
+                        "Project opened, but the recent videos list couldn't be updated.",
+                        "Warning",
+                        ex);
+                }
             }
 
             // Create the project and start the main window
-            Project project = new(framesDirectory, fileName ?? "Unkown", totalFrames, fps);
+            Project project = new(projectDirectory, fileName ?? "Unkown", totalFrames, fps);
 
             MainWindow mainWindow = new(project);
             mainWindow.Show();
@@ -141,34 +197,34 @@ namespace unload
         {
             OpenFileDialog dialog = new();
             dialog.Filter = "Unload Supported Formats|*.3g2;*.3gp;*.3gp2;*.asf;*.avi;*.dvrms;*.flv;*.h261;*.h263;*.h264;*.m2t;" +
-                "*.m2ts;*.m4v;*.mkv;*.mod;*.mov;*.mp4;*.mpg;*.mxf;*.webm;*.wmv;*.xmv;conversion-info.json;";
+                "*.m2ts;*.m4v;*.mkv;*.mod;*.mov;*.mp4;*.mpg;*.mxf;*.webm;*.wmv;*.xmv;project.json;";
 
             if (dialog.ShowDialog() == true)
             {
-                string? framesDirectory;
+                string? projectDirectory;
 
-                if (dialog.SafeFileName == "conversion-info.json")
+                if (dialog.SafeFileName == "project.json")
                 {
-                    framesDirectory = Path.GetDirectoryName(dialog.FileName);
+                    projectDirectory = Path.GetDirectoryName(dialog.FileName);
                 }
                 else
                 {
                     string? fileDirectory = Path.GetDirectoryName(dialog.FileName);
-                    framesDirectory = Path.Join(workingDirectory ?? fileDirectory,
-                        RemoveSymbols(dialog.SafeFileName) + FRAMES_SUFFIX);
+                    projectDirectory = Path.Join(workingDirectory ?? fileDirectory,
+                        RemoveSymbols(dialog.SafeFileName));
                 }
 
-                if (framesDirectory == null || !Directory.Exists(framesDirectory))
+                if (projectDirectory == null || !Directory.Exists(projectDirectory))
                 {
                     MessageBox.Show(
-                        $"No {FRAMES_SUFFIX} folder accompanying this video found. Convert the video first.",
+                        "No project folder accompanying this video found. Convert the video first.",
                         "Error",
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                     return;
                 }
 
-                LoadProject(framesDirectory);
+                LoadProject(projectDirectory);
             }
         }
 
@@ -180,25 +236,36 @@ namespace unload
 
             if (dialog.ShowDialog() == true)
             {
-                // Create _frames folder to store the image sequence, ommiting illegal symbols
+                // Create project folder to store the image sequence, omitting illegal symbols
                 string? fileDirectory = Path.GetDirectoryName(dialog.FileName);
 
-                string framesDirectory = Path.Join(workingDirectory ?? fileDirectory,
-                    RemoveSymbols(dialog.SafeFileName) + FRAMES_SUFFIX);
+                string projectDirectory = Path.Join(workingDirectory ?? fileDirectory,
+                    RemoveSymbols(dialog.SafeFileName));
 
-                if (!Directory.Exists(framesDirectory))
+                if (!Directory.Exists(projectDirectory))
                 {
-                    Directory.CreateDirectory(framesDirectory);
+                    try
+                    {
+                        Directory.CreateDirectory(projectDirectory);
+                    }
+                    catch (Exception ex)
+                    {
+                        Graceful.ShowWarning(
+                            "Couldn't create the project directory. Check permissions and path settings.",
+                            "Error",
+                            ex);
+                        return;
+                    }
                 }
 
                 void onFinished()
                 {
                     gridContainer.IsEnabled = true;
-                    LoadProject(framesDirectory);
+                    LoadProject(projectDirectory);
                 }
 
                 gridContainer.IsEnabled = false;
-                ConvertWindow convertWindow = new(this, dialog.FileName, framesDirectory, onFinished);
+                ConvertWindow convertWindow = new(this, dialog.FileName, projectDirectory, onFinished);
                 convertWindow.GetVideoInfoAndShow();
             }
         }
@@ -215,10 +282,10 @@ namespace unload
             Button cmd = (Button)sender;
             if (cmd.DataContext is PreviousVideo previousVideo)
             {
-                if (!Directory.Exists(previousVideo.FramesDirectory))
+                if (!Directory.Exists(previousVideo.ProjectDirectory))
                 {
                     MessageBox.Show(
-                        $"{previousVideo.FramesDirectory} not found. The working directory might have changed or the frames folder " +
+                        $"{previousVideo.ProjectDirectory} not found. The working directory might have changed or the project folder " +
                         $"could have been moved or deleted.",
                         "Error",
                         MessageBoxButton.OK,
@@ -226,13 +293,24 @@ namespace unload
                     return;
                 }
 
-                LoadProject(previousVideo.FramesDirectory);
+                LoadProject(previousVideo.ProjectDirectory);
             }
         }
 
         private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
         {
-            Process.Start(new ProcessStartInfo("cmd", $"/c start {e.Uri.AbsoluteUri}") { CreateNoWindow = true });
+            try
+            {
+                Process.Start(new ProcessStartInfo("cmd", $"/c start {e.Uri.AbsoluteUri}") { CreateNoWindow = true });
+            }
+            catch (Exception ex)
+            {
+                Graceful.ShowWarning(
+                    $"Couldn't open this link automatically:{Environment.NewLine}{e.Uri.AbsoluteUri}",
+                    "Warning",
+                    ex);
+            }
+
             e.Handled = true;
         }
 

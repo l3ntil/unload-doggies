@@ -37,8 +37,8 @@ namespace unload
             Parallel.For(startFrame, endFrame, new ParallelOptions { CancellationToken = cts.Token }, i =>
             {
                 // Crops and hashes the current frame
-                Bitmap currentFrame = new(Path.Join(path, $"{i}.jpg"));
-                currentFrame = CropImage(currentFrame, cropPercentage);
+                Bitmap originalFrame = new(Path.Join(path, $"{i}.jpg"));
+                Bitmap currentFrame = CropImage(originalFrame, cropPercentage);
                 Digest currentFrameHash = ImagePhash.ComputeDigest(currentFrame.ToLuminanceImage());
 
                 // Stores the hash at the frame number
@@ -46,8 +46,9 @@ namespace unload
 
                 // Clears the current frame from memory and notifies the caller of its progress
                 currentFrame.Dispose();
+                originalFrame.Dispose();
                 doneFrames += 1;
-                double percentage = doneFrames / (double)endFrame * 100d;
+                double percentage = doneFrames / (double)(endFrame - startFrame) * 100d;
 
                 onProgress(percentage);
             });
@@ -105,6 +106,7 @@ namespace unload
                 graphics.DrawImage(source, new Rectangle(0, 0, bitmap.Width, bitmap.Height), crop, GraphicsUnit.Pixel);
             }
 
+            source.Dispose();
             return bitmap;
         }
 
