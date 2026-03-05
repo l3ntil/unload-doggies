@@ -85,6 +85,23 @@ namespace unload {
             // Track cumulative similarity per picked load during a consecutive run
             double[] cumulativeSimilarity = new double[pickedLoads.Count];
 
+            void TryAddLoad(int endFrame) {
+                int totalFrames = endFrame - currentLoadStartFrame + 1;
+
+                int bestMatchIndex = 0;
+                for (int j = 1; j < pickedLoads.Count; j++) {
+                    if (cumulativeSimilarity[j] > cumulativeSimilarity[bestMatchIndex])
+                        bestMatchIndex = j;
+                }
+
+                int minFrames = pickedLoads[bestMatchIndex].MinFrames;
+                int maxFrames = pickedLoads[bestMatchIndex].MaxFrames;
+
+                if (totalFrames >= minFrames && (maxFrames == 0 || totalFrames <= maxFrames)) {
+                    DetectedLoads.Add(new DetectedLoad(loadScreenCounter, currentLoadStartFrame, endFrame));
+                }
+            }
+
             // Check every frame similarities to the load images against the minimum similarity and list them as loads
             for (int i = UsedStartFrame; i < UsedEndFrame; i++) {
                 bool isLoadFrame = false;
@@ -111,29 +128,16 @@ namespace unload {
                         subsequentLoadFrame = true;
                     }
                 } else if (subsequentLoadFrame) {
-                    int currentLoadEndFrame = i - 1;
-                    int currentLoadTotalFrames = currentLoadEndFrame - currentLoadStartFrame + 1;
-
-                    // Determine best-match picked load by highest cumulative similarity
-                    int bestMatchIndex = 0;
-                    for (int j = 1; j < pickedLoads.Count; j++) {
-                        if (cumulativeSimilarity[j] > cumulativeSimilarity[bestMatchIndex])
-                            bestMatchIndex = j;
-                    }
-
-                    int minFrames = pickedLoads[bestMatchIndex].MinFrames;
-                    int maxFrames = pickedLoads[bestMatchIndex].MaxFrames;
-
-                    // Apply per-load min/max filtering
-                    if (currentLoadTotalFrames >= minFrames &&
-                        (maxFrames == 0 || currentLoadTotalFrames <= maxFrames)) {
-                        DetectedLoads.Add(new DetectedLoad(loadScreenCounter, currentLoadStartFrame, currentLoadEndFrame));
-                    }
-
+                    TryAddLoad(i - 1);
                     subsequentLoadFrame = false;
                     currentLoadStartFrame = 0;
                     Array.Clear(cumulativeSimilarity, 0, cumulativeSimilarity.Length);
                 }
+            }
+
+            // Finalize any load that extends to the end of the range
+            if (subsequentLoadFrame) {
+                TryAddLoad(UsedEndFrame - 1);
             }
 
             UsedMinSimilarity = minSimilarity;
@@ -141,12 +145,23 @@ namespace unload {
         }
 
         // Orders loads and updates their load numbers
+        // Loads with StartFrame or EndFrame <= 0 sort to the beginning
         public void OrderLoads() {
-            DetectedLoads = DetectedLoads.OrderBy(i => i.StartFrame).ToList();
+            DetectedLoads = DetectedLoads.OrderBy(i =>
+                i.StartFrame <= 0 || i.EndFrame <= 0 ? double.MinValue : (i.StartFrame + i.EndFrame) / 2.0
+            ).ToList();
 
             for (int i = 0; i < DetectedLoads.Count; i++) {
                 DetectedLoads[i].Number = i + 1;
             }
+        }
+
+        // Clamps an end frame value so it doesn't overlap with adjacent loads
+        public int ClampEndFrame(int loadIndex, int value) {
+            int min = loadIndex > 0 ? DetectedLoads[loadIndex - 1].EndFrame + 1 : 1;
+            int max = loadIndex < DetectedLoads.Count - 1 ? DetectedLoads[loadIndex + 1].StartFrame : totalFrames;
+            min = Math.Min(min, max);
+            return Math.Clamp(value, min, max);
         }
 
         // Returns the total detected load frames

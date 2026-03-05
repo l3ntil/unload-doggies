@@ -33,6 +33,7 @@ namespace unload {
                 loadIndex = Math.Clamp(value, 1, project.DetectedLoads.Count) - 1;
                 ShowLoadScreen(loadIndex);
                 ShowLoadInfo(loadIndex);
+                HighlightCurrentLoads();
                 OnPropertyChanged();
             }
         }
@@ -59,7 +60,7 @@ namespace unload {
             get => endFrame;
             set {
                 EnsureAtLeastOneDetectedLoad(false);
-                endFrame = Math.Clamp(value, 1, project.totalFrames);
+                endFrame = project.ClampEndFrame(loadIndex, value);
                 ShowEndFrame(endFrame);
 
                 DetectedLoad load = project.DetectedLoads[loadIndex];
@@ -176,12 +177,29 @@ namespace unload {
             txtLoadInfo.Text = $"Frames: {frames}, Duration: {loadTime:mm\\:ss\\.fff}";
         }
 
-        private void UpdateDetectedLoads() {
+        private void UpdateDetectedLoads(DetectedLoad? scrollTo = null) {
             EnsureAtLeastOneDetectedLoad(false);
             project.OrderLoads();
             lbxLoads.ItemsSource = new ObservableCollection<DetectedLoad>(project.DetectedLoads);
             sliderTimeline.Maximum = project.DetectedLoads.Count;
             loadIndex = Math.Clamp(loadIndex, 0, project.DetectedLoads.Count - 1);
+
+            lbxLoads.UpdateLayout();
+            HighlightCurrentLoads();
+
+            if (scrollTo == null) return;
+
+            int index = project.DetectedLoads.IndexOf(scrollTo);
+            if (index < 0) return;
+
+            var container = lbxLoads.ItemContainerGenerator.ContainerFromIndex(index) as FrameworkElement;
+            container?.BringIntoView();
+        }
+
+        private void HighlightCurrentLoads() {
+            for (int i = 0; i < project.DetectedLoads.Count; i++) {
+                LoadHighlighter.HighlightItem(lbxLoads, i, i == loadIndex);
+            }
         }
 
         private int GetStepSizeFrames() {
@@ -214,8 +232,9 @@ namespace unload {
         private void btnEndFrameForwardFar_Click(object sender, RoutedEventArgs e) => EndFrame += GetStepSizeFrames();
 
         private void btnDLoadAdd_Click(object sender, RoutedEventArgs e) {
-            project.DetectedLoads.Add(new DetectedLoad(0, 1, 1));
-            UpdateDetectedLoads();
+            var load = new DetectedLoad(0, 1, 1);
+            project.DetectedLoads.Add(load);
+            UpdateDetectedLoads(load);
         }
 
         private void btnDLoadNumber_Click(object sender, RoutedEventArgs e) {

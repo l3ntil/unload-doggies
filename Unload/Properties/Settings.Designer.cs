@@ -118,5 +118,17 @@ namespace unload.Properties {
                 this["MinimumFrames"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ScrollToCurrentLoad {
+            get {
+                return ((bool)(this["ScrollToCurrentLoad"]));
+            }
+            set {
+                this["ScrollToCurrentLoad"] = value;
+            }
+        }
     }
 }

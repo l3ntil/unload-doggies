@@ -42,10 +42,12 @@ namespace unload {
 
         private readonly int stepSize = 250;
         private readonly bool snapToDetectedLoads = true;
+        private readonly bool scrollToCurrentLoad = true;
         private readonly double minSimilarity = 0.95;
         private readonly int minFrames = 1;
         private bool saveLoadDetectionSettings = false;
         private readonly HashSet<string> shownFrameWarnings = new();
+        private int highlightedLoadIndex = -1;
         private double zoomScale = 1.0;
 
         public MainWindow(Project _project) {
@@ -56,6 +58,7 @@ namespace unload {
 
             stepSize = Settings.Default.FastForwardStepSize;
             snapToDetectedLoads = Settings.Default.SnapToDetectedLoads;
+            scrollToCurrentLoad = Settings.Default.ScrollToCurrentLoad;
             saveLoadDetectionSettings = Settings.Default.SaveLoadDetectionSettings;
 
             if (saveLoadDetectionSettings) {
@@ -65,6 +68,7 @@ namespace unload {
 
             txtStepSize.Text = stepSize.ToString();
             cbxSnapLoads.IsChecked = snapToDetectedLoads;
+            cbxScrollToCurrentLoad.IsChecked = scrollToCurrentLoad;
             cbxSaveLoadDetectionSettings.IsChecked = saveLoadDetectionSettings;
             txtMinSimilarity.Text = minSimilarity.ToString();
             txtMinFrames.Text = minFrames.ToString();
@@ -90,7 +94,7 @@ namespace unload {
         }
 
         // Sorts and gives proper indexes to detected loads
-        public void UpdateDetectedLoads() {
+        public void UpdateDetectedLoads(DetectedLoad? scrollTo = null) {
             project.OrderLoads();
             lbxLoads.ItemsSource = new ObservableCollection<DetectedLoad>(project.DetectedLoads);
 
@@ -100,6 +104,15 @@ namespace unload {
                 SetFinalTimes();
                 if (ready) SaveProjectState();
             }
+
+            if (scrollTo == null) return;
+
+            int index = project.DetectedLoads.IndexOf(scrollTo);
+            if (index < 0) return;
+
+            lbxLoads.UpdateLayout();
+            var container = lbxLoads.ItemContainerGenerator.ContainerFromIndex(index) as FrameworkElement;
+            container?.BringIntoView();
         }
 
         private void UpdateLoadOverlay() {
@@ -130,6 +143,29 @@ namespace unload {
             }
         }
 
+        private bool HighlightCurrentLoad(int frameIndex) {
+            int currentLoadIndex = -1;
+
+            for (int i = 0; i < project.DetectedLoads.Count; i++) {
+                bool isCurrent = frameIndex >= project.DetectedLoads[i].StartFrame &&
+                                 frameIndex <= project.DetectedLoads[i].EndFrame;
+
+                if (isCurrent) currentLoadIndex = i;
+
+                LoadHighlighter.HighlightItem(lbxLoads, i, isCurrent);
+            }
+
+            bool shouldScroll = currentLoadIndex >= 0 && currentLoadIndex != highlightedLoadIndex
+                && cbxScrollToCurrentLoad.IsChecked == true;
+            highlightedLoadIndex = currentLoadIndex;
+
+            if (!shouldScroll) return currentLoadIndex >= 0;
+
+            var scrollContainer = lbxLoads.ItemContainerGenerator.ContainerFromIndex(currentLoadIndex) as FrameworkElement;
+            scrollContainer?.BringIntoView();
+            return true;
+        }
+
         private void SetVideoFrame(int frameIndex) {
             if (!ready) return;
 
@@ -146,8 +182,7 @@ namespace unload {
                 WarnFrameLoadIssue("timeline preview", frameIndex, ex);
             }
 
-            bool isLoad = project.DetectedLoads != null &&
-                project.DetectedLoads.Any(l => frameIndex >= l.StartFrame && frameIndex <= l.EndFrame);
+            bool isLoad = HighlightCurrentLoad(frameIndex);
             lblLoadOverlay.Visibility = isLoad ? Visibility.Visible : Visibility.Collapsed;
 
             double seconds = (frameIndex - 1) / (double)project.fps;
@@ -898,8 +933,11 @@ namespace unload {
 
         // Detected load frame controls
         private void btnDLoadAdd_Click(object sender, RoutedEventArgs e) {
-            project.DetectedLoads.Add(new DetectedLoad(0, 0, 0));
-            UpdateDetectedLoads();
+            int currentFrame = (int)sliderTimeline.Value;
+            var load = new DetectedLoad(0, currentFrame, currentFrame);
+            project.DetectedLoads.Add(load);
+            UpdateDetectedLoads(load);
+            HighlightCurrentLoad(currentFrame);
             SaveProjectState();
         }
 
@@ -918,7 +956,7 @@ namespace unload {
             if (cmd.DataContext is DetectedLoad load) {
                 if (int.TryParse(cmd.Text, out int value)) {
                     load.StartFrame = value;
-                    UpdateDetectedLoads();
+                    UpdateDetectedLoads(load);
                     SaveProjectState();
                 } else {
                     cmd.Text = load.StartFrame.ToString();
@@ -930,8 +968,9 @@ namespace unload {
             TextBox cmd = (TextBox)sender;
             if (cmd.DataContext is DetectedLoad load) {
                 if (int.TryParse(cmd.Text, out int value)) {
-                    load.EndFrame = value;
-                    UpdateDetectedLoads();
+                    int index = project.DetectedLoads.IndexOf(load);
+                    load.EndFrame = project.ClampEndFrame(index, value);
+                    UpdateDetectedLoads(load);
                     SaveProjectState();
                 } else {
                     cmd.Text = load.EndFrame.ToString();
@@ -993,6 +1032,7 @@ namespace unload {
             }
 
             Settings.Default.SnapToDetectedLoads = cbxSnapLoads.IsChecked ?? true;
+            Settings.Default.ScrollToCurrentLoad = cbxScrollToCurrentLoad.IsChecked ?? true;
             if (!Graceful.TryGetInt(txtStepSize, "fast forward step size", out int fastForwardStepSize, 1)) {
                 e.Cancel = true;
                 return;
