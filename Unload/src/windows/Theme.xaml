@@ -341,7 +341,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border Background="{DynamicResource primaryDark}" Height="3"/>
+                    <Grid Background="Transparent">
+                        <Border Background="{DynamicResource primaryDark}" Height="3" VerticalAlignment="Center"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -353,7 +355,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border Background="{TemplateBinding Background}" Height="3"/>
+                    <Grid Background="Transparent">
+                        <Border Background="{TemplateBinding Background}" Height="3" VerticalAlignment="Center"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -370,7 +374,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Ellipse Height="10" Width="10" Fill="{TemplateBinding Background}"></Ellipse>
+                    <Grid Background="Transparent" Height="30" Width="20">
+                        <Ellipse Height="10" Width="10" Fill="{TemplateBinding Background}"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

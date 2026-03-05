@@ -93,7 +93,7 @@
                         <ColumnDefinition Width="auto" />
                         <ColumnDefinition Width="auto" />
                     </Grid.ColumnDefinitions>
-                    <Grid Grid.Row="0" Grid.ColumnSpan="9" Margin="0,0,0,10" Height="18">
+                    <Grid Grid.Row="0" Grid.ColumnSpan="9" Margin="0,0,0,10" Height="30">
                         <ItemsControl x:Name="loadOverlayItems" VerticalAlignment="Center" Height="3"
                                       Margin="5,0,5,0">
                             <ItemsControl.ItemsPanel>
@@ -102,9 +102,9 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
-                        <Slider x:Name="sliderTimeline" VerticalAlignment="Top" Height="18"
+                        <Slider x:Name="sliderTimeline" VerticalAlignment="Center" Height="30"
                                 ValueChanged="sliderTimeline_ValueChanged" TickPlacement="None" SmallChange="1"
-                                Minimum="1" IsSnapToTickEnabled="True" />
+                                Minimum="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" />
                     </Grid>
                     <Button Grid.Row="1" Grid.Column="0" x:Name="btnBackFar" Margin="0,0,5,0" Width="40" Content="◄◄"
                             Click="btnBackFar_Click" FontFamily="Arial" />
