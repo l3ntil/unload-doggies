@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -10,45 +10,83 @@ namespace unload {
     public static class VideoProcessor {
         private const string FFMPEG_PATH = "./ffmpeg";
 
-        // Points the FFmpeg library to the right executables
         public static void SetFFMpegPath() {
             FFmpeg.SetExecutablesPath(FFMPEG_PATH);
 #if DEBUG
-            // Automatically downloads FFmpeg useful for development
             FFmpegDownloader.GetLatestVersion(FFmpegVersion.Official, FFmpeg.ExecutablesPath);
 #endif
         }
 
-        // Outputs a video file as images of every individual frame in the specified directory
         public static async Task<IConversionResult> ConvertToImageSequence(string inputPath, string outputPath, TimeSpan startTime,
             TimeSpan endTime, int frameWidth, int frameHeight, double fps, CancellationTokenSource cts, Action<double> onProgress) {
-            // Reads in the video file
             IMediaInfo info = await FFmpeg.GetMediaInfo(inputPath).ConfigureAwait(false);
-            IVideoStream? videoStream = info.VideoStreams.FirstOrDefault();
-            if (videoStream == null) throw new InvalidOperationException("The selected file contains no video streams.");
+            IVideoStream videoStream = info.VideoStreams.FirstOrDefault()
+                ?? throw new InvalidOperationException("The selected file contains no video streams.");
 
-            // Prepares for converting every video frame to an image
-            IConversion conversion = FFmpeg.Conversions.New()
+            int segmentCount = Math.Clamp(Environment.ProcessorCount, 1, 8);
+            double totalDuration = (endTime - startTime).TotalSeconds;
+            double segmentDuration = totalDuration / segmentCount;
+            string[] segmentDirs = Enumerable.Range(0, segmentCount)
+                .Select(i => Path.Join(outputPath, $"_seg{i}"))
+                .ToArray();
+            double[] segmentProgress = new double[segmentCount];
+
+            foreach (string dir in segmentDirs) Directory.CreateDirectory(dir);
+
+            try {
+                var tasks = Enumerable.Range(0, segmentCount).Select(seg => {
+                    TimeSpan segStart = startTime + TimeSpan.FromSeconds(seg * segmentDuration);
+                    TimeSpan segEnd = seg == segmentCount - 1 ? endTime : startTime + TimeSpan.FromSeconds((seg + 1) * segmentDuration);
+                    double segDur = (segEnd - segStart).TotalSeconds;
+
+                    IConversion conversion = BuildConversion(videoStream, segStart, segEnd, frameWidth, frameHeight, fps,
+                        Path.Join(segmentDirs[seg], "%d.jpg"));
+
+                    conversion.OnProgress += (_, args) => {
+                        segmentProgress[seg] = Math.Min(args.Duration.TotalSeconds / segDur, 1.0);
+                        onProgress(Math.Round(segmentProgress.Sum() / segmentCount * 100, 2));
+                    };
+
+                    return conversion.Start(cts.Token);
+                }).ToArray();
+
+                IConversionResult[] results = await Task.WhenAll(tasks);
+
+                // Renumber and move all segment frames into sequential output
+                int frameOffset = 0;
+                foreach (string dir in segmentDirs) {
+                    var files = Directory.GetFiles(dir, "*.jpg")
+                        .OrderBy(f => int.Parse(Path.GetFileNameWithoutExtension(f)))
+                        .ToArray();
+
+                    for (int j = 0; j < files.Length; j++)
+                        File.Move(files[j], Path.Join(outputPath, $"{frameOffset + j + 1}.jpg"));
+
+                    frameOffset += files.Length;
+                }
+
+                return results[0];
+            }
+            finally {
+                foreach (string dir in segmentDirs)
+                    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        private static IConversion BuildConversion(IVideoStream videoStream, TimeSpan start, TimeSpan end,
+            int width, int height, double fps, string output) {
+            return FFmpeg.Conversions.New()
                 .AddStream(videoStream)
                 .AddParameter("-hwaccel auto", ParameterPosition.PreInput)
-                .AddParameter($"-ss {startTime}", ParameterPosition.PreInput)
-                .AddParameter($"-to {endTime}")
-                .AddParameter($"-s {frameWidth}x{frameHeight}")
+                .AddParameter($"-ss {start}", ParameterPosition.PreInput)
+                .AddParameter($"-to {end}")
+                .AddParameter($"-s {width}x{height}")
                 .AddParameter("-an -sn -dn")
                 .AddParameter("-threads 0")
-                .AddParameter("-q:v 5")
+                .AddParameter("-q:v 3")
                 .SetFrameRate(fps)
                 .SetVideoSyncMethod(VideoSyncMethod.cfr)
-                .SetOutput(Path.Join(outputPath, "%d.jpg"));
-
-            // Notifies the calling location on the progress of converting
-            conversion.OnProgress += (sender, args) => {
-                double percent = Math.Round(args.Duration.TotalSeconds / endTime.TotalSeconds * 100, 2);
-                onProgress(percent);
-            };
-
-            // Starts and awaits the conversion while giving it a cancellation token so it can be stopped at will
-            return await conversion.Start(cts.Token);
+                .SetOutput(output);
         }
     }
 }

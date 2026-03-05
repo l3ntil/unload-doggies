@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -46,12 +46,13 @@ namespace unload {
         private readonly int minFrames = 1;
         private bool saveLoadDetectionSettings = false;
         private readonly HashSet<string> shownFrameWarnings = new();
+        private double zoomScale = 1.0;
 
         public MainWindow(Project _project) {
             project = _project;
 
             InitializeComponent();
-            Title += $" {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion}";
+            Title += $" - {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion} - {project.videoName}";
 
             try {
                 stepSize = Settings.Default.FastForwardStepSize;
@@ -77,6 +78,7 @@ namespace unload {
             UpdateDetectedLoads();
 
             loadOverlayItems.SizeChanged += (s, e) => UpdateLoadOverlay();
+            timelineScrollViewer.SizeChanged += (s, e) => UpdateZoom(zoomScale);
 
             sliderTimeline.Maximum = project.totalFrames;
             txtEndFrame.Text = project.totalFrames.ToString();
@@ -126,7 +128,7 @@ namespace unload {
 
                 var rect = new System.Windows.Shapes.Rectangle {
                     Fill = brush,
-                    Height = 10,
+                    Height = 18,
                     Width = width,
                 };
                 Canvas.SetLeft(rect, left);
@@ -154,7 +156,28 @@ namespace unload {
                 project.DetectedLoads.Any(l => frameIndex >= l.StartFrame && frameIndex <= l.EndFrame);
             lblLoadOverlay.Visibility = isLoad ? Visibility.Visible : Visibility.Collapsed;
 
-            txtVideoFrame.Text = frameIndex.ToString();
+            double seconds = (frameIndex - 1) / (double)project.fps;
+            txtCurrentTime.Text = $"{seconds:F2}s";
+
+            ScrollTimelineToThumb();
+        }
+
+        private void ScrollTimelineToThumb() {
+            if (zoomScale <= 1.0) return;
+
+            double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
+                              (sliderTimeline.Maximum - sliderTimeline.Minimum);
+            double thumbX = fraction * gridTimeline.ActualWidth;
+
+            double viewLeft = timelineScrollViewer.HorizontalOffset;
+            double viewRight = viewLeft + timelineScrollViewer.ViewportWidth;
+
+            const double margin = 20;
+            if (thumbX < viewLeft + margin) {
+                timelineScrollViewer.ScrollToHorizontalOffset(thumbX - margin);
+            } else if (thumbX > viewRight - margin) {
+                timelineScrollViewer.ScrollToHorizontalOffset(thumbX - timelineScrollViewer.ViewportWidth + margin);
+            }
         }
 
         private void UpdatePickedLoadPreview() {
@@ -211,8 +234,7 @@ namespace unload {
             if (pickedLoadingFrames.Count > 1) {
                 lblPickedLoadCount.Visibility = Visibility.Visible;
                 lblPickedLoadCount.Content = $"{selectedPickedLoad + 1} / {pickedLoadingFrames.Count}";
-            }
-            else {
+            } else {
                 lblPickedLoadCount.Visibility = Visibility.Hidden;
             }
 
@@ -223,8 +245,7 @@ namespace unload {
                     btnDetectLoadFrames.IsEnabled = true;
 
                 btnRemoveLoadFrame.IsEnabled = true;
-            }
-            else {
+            } else {
                 if (projectState == ProjectState.PICKED_LOADS) SetProjectState(ProjectState.START);
 
                 if (projectState == ProjectState.PREPARED_FRAMES || projectState == ProjectState.DETECTED_LOADS)
@@ -241,8 +262,7 @@ namespace unload {
                 txtPickedMaxFrames.Text = load.MaxFrames.ToString();
                 txtPickedMinFrames.IsEnabled = true;
                 txtPickedMaxFrames.IsEnabled = true;
-            }
-            else {
+            } else {
                 txtPickedMinFrames.Text = "1";
                 txtPickedMaxFrames.Text = "0";
                 txtPickedMinFrames.IsEnabled = false;
@@ -294,6 +314,27 @@ namespace unload {
 
             double frames = project.fps / (1000d / milliseconds);
             return Math.Max(1, (int)Math.Round(frames));
+        }
+
+        private void UpdateZoom(double newScale) {
+            zoomScale = Math.Clamp(newScale, 1.0, 100.0);
+            txtZoomPercent.Text = $"{(int)Math.Round(zoomScale * 100)}%";
+
+            double baseWidth = timelineScrollViewer.ActualWidth;
+            if (baseWidth > 0) {
+                double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
+                                  (sliderTimeline.Maximum - sliderTimeline.Minimum);
+
+                double newWidth = baseWidth * zoomScale;
+                gridTimeline.Width = newWidth;
+
+                gridTimeline.UpdateLayout();
+                double thumbOffset = fraction * newWidth;
+                double viewportHalf = timelineScrollViewer.ViewportWidth / 2;
+                timelineScrollViewer.ScrollToHorizontalOffset(thumbOffset - viewportHalf);
+            }
+
+            UpdateLoadOverlay();
         }
 
         private bool HasCropping() => sliderCropTop.Value > 0 || sliderCropBottom.Value > 0 ||
@@ -375,8 +416,7 @@ namespace unload {
                 foreach (var plf in state.PickedLoadFrameSettings) {
                     pickedLoadingFrames.Add(new PickedLoadFrame(plf.FrameIndex, plf.MinFrames, plf.MaxFrames));
                 }
-            }
-            else if (state.PickedLoadFrames != null) {
+            } else if (state.PickedLoadFrames != null) {
                 foreach (int frame in state.PickedLoadFrames) {
                     pickedLoadingFrames.Add(new PickedLoadFrame(frame));
                 }
@@ -545,7 +585,14 @@ namespace unload {
             SetVideoFrame((int)sliderTimeline.Value);
 
         private void txtVideoFrame_TextChanged(object sender, EventArgs e) {
-            if (!TryGetFrameTextValue(txtVideoFrame, "video frame", out int frameIndex, false)) {
+            if (!int.TryParse(txtVideoFrame.Text, out int frameIndex)) {
+                return;
+            }
+
+            frameIndex = Math.Clamp(frameIndex, 1, project.totalFrames);
+
+            if (txtVideoFrame.Text != frameIndex.ToString()) {
+                txtVideoFrame.Text = frameIndex.ToString();
                 return;
             }
 
@@ -560,13 +607,22 @@ namespace unload {
                 if (!TryGetFrameTextValue(txtVideoFrame, "video frame", out int currentFrame)) return;
                 txtVideoFrame.Text = (currentFrame - 1).ToString();
                 e.Handled = true;
-            }
-            else if (e.Key == Key.Right) {
+            } else if (e.Key == Key.Right) {
                 if (!TryGetFrameTextValue(txtVideoFrame, "video frame", out int currentFrame)) return;
                 txtVideoFrame.Text = (currentFrame + 1).ToString();
                 e.Handled = true;
+            } else if (e.Key == Key.OemPlus || e.Key == Key.Add) {
+                UpdateZoom(zoomScale * 1.25);
+                e.Handled = true;
+            } else if (e.Key == Key.OemMinus || e.Key == Key.Subtract) {
+                UpdateZoom(zoomScale / 1.25);
+                e.Handled = true;
             }
         }
+
+        private void btnZoomIn_Click(object sender, RoutedEventArgs e) => UpdateZoom(zoomScale * 1.25);
+
+        private void btnZoomOut_Click(object sender, RoutedEventArgs e) => UpdateZoom(zoomScale / 1.25);
 
         private void btnBack_Click(object sender, RoutedEventArgs e) {
             if (!TryGetFrameTextValue(txtVideoFrame, "video frame", out int currentFrame)) return;
@@ -808,8 +864,7 @@ namespace unload {
 
                     UpdateDetectedLoads();
                     SaveProjectState();
-                }
-                else {
+                } else {
                     MessageBox.Show("Failed to detect any load frames." +
                         "Double check your load detection settings",
                         "Warning",
@@ -878,8 +933,7 @@ namespace unload {
                     load.StartFrame = value;
                     UpdateDetectedLoads();
                     SaveProjectState();
-                }
-                else {
+                } else {
                     cmd.Text = load.StartFrame.ToString();
                 }
             }
@@ -892,8 +946,7 @@ namespace unload {
                     load.EndFrame = value;
                     UpdateDetectedLoads();
                     SaveProjectState();
-                }
-                else {
+                } else {
                     cmd.Text = load.EndFrame.ToString();
                 }
             }

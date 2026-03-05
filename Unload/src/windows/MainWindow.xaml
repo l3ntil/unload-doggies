@@ -1,4 +1,4 @@
-﻿<Window x:Class="unload.MainWindow"
+<Window x:Class="unload.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -7,7 +7,8 @@
         mc:Ignorable="d"
         Title="Unload-Doggies" Height="750" Width="1330" MinHeight="670" MinWidth="1100"
         WindowStartupLocation="CenterScreen" Style="{DynamicResource CustomWindowStyle}"
-        Background="{DynamicResource bgDark}" Icon="../../icon/icon_32.png" Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown">
+        Background="{DynamicResource bgDark}" Icon="../../icon/icon_32.png" Closing="Window_Closing"
+        PreviewKeyDown="Window_PreviewKeyDown">
     <Window.TaskbarItemInfo>
         <TaskbarItemInfo />
     </Window.TaskbarItemInfo>
@@ -52,6 +53,7 @@
     <Grid x:Name="gridContainer" Margin="10,10,10,10">
         <Grid.RowDefinitions>
             <RowDefinition />
+            <RowDefinition Height="auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="300" />
@@ -67,9 +69,9 @@
                 <Grid>
                     <Image x:Name="imageVideo" StretchDirection="Both" Stretch="Uniform" />
                     <TextBlock x:Name="lblLoadOverlay" Text="LOADING" Visibility="Collapsed"
-                               FontSize="28" FontWeight="Bold" Foreground="#FF3030"
-                               HorizontalAlignment="Right" VerticalAlignment="Top"
-                               Padding="12,4">
+                               IsHitTestVisible="False" FontSize="36" FontWeight="Bold"
+                               Foreground="#FF3030" Padding="12,4"
+                               HorizontalAlignment="Right" VerticalAlignment="Top">
                         <TextBlock.Background>
                             <SolidColorBrush Color="Black" Opacity="0.5" />
                         </TextBlock.Background>
@@ -92,20 +94,36 @@
                         <ColumnDefinition Width="auto" />
                         <ColumnDefinition Width="auto" />
                         <ColumnDefinition Width="auto" />
+                        <ColumnDefinition Width="auto" />
+                        <ColumnDefinition Width="auto" />
                     </Grid.ColumnDefinitions>
-                    <Grid Grid.Row="0" Grid.ColumnSpan="9" Margin="0,0,0,10" Height="30">
-                        <ItemsControl x:Name="loadOverlayItems" VerticalAlignment="Center" Height="3"
-                                      Margin="5,0,5,0">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Canvas />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                        <Slider x:Name="sliderTimeline" VerticalAlignment="Center" Height="30"
-                                ValueChanged="sliderTimeline_ValueChanged" TickPlacement="None" SmallChange="1"
-                                Minimum="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" />
-                    </Grid>
+                    <ScrollViewer x:Name="timelineScrollViewer" Grid.Row="0" Grid.ColumnSpan="11"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled" Margin="0,0,0,10"
+                                  Style="{x:Null}">
+                        <ScrollViewer.Resources>
+                            <Style TargetType="ScrollBar">
+                                <Style.Triggers>
+                                    <Trigger Property="Orientation" Value="Horizontal">
+                                        <Setter Property="Height" Value="9" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ScrollViewer.Resources>
+                        <Grid x:Name="gridTimeline" Height="30">
+                            <ItemsControl x:Name="loadOverlayItems" VerticalAlignment="Center" Height="18"
+                                          Margin="10,0,10,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <Slider x:Name="sliderTimeline" VerticalAlignment="Center" Height="30"
+                                    ValueChanged="sliderTimeline_ValueChanged" TickPlacement="None" SmallChange="1"
+                                    Minimum="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" />
+                        </Grid>
+                    </ScrollViewer>
                     <Button Grid.Row="1" Grid.Column="0" x:Name="btnBackFar" Margin="0,0,5,0" Width="40" Content="◄◄"
                             Click="btnBackFar_Click" FontFamily="Arial" />
                     <Button Grid.Row="1" Grid.Column="1" x:Name="btnBack" Margin="0,0,5,0" Width="40" Content="◄"
@@ -114,13 +132,24 @@
                             Click="btnForwardFar_Click" FontFamily="Arial" />
                     <Button Grid.Row="1" Grid.Column="3" x:Name="btnForwardFar" Margin="0,0,5,0" Width="40"
                             Content="►►" Click="btnForward_Click" FontFamily="Arial" />
-                    <Button Grid.Row="1" Grid.Column="5" x:Name="btnSetStart" Margin="0,0,5,0" Width="60"
-                            Content="Set Start" Click="btnSetStart_Click" />
-                    <Button Grid.Row="1" Grid.Column="6" x:Name="btnSetEnd" Margin="0,0,10,0" Width="60"
-                            Content="Set End" Click="btnSetEnd_Click" />
-                    <Label Grid.Row="1" Grid.Column="7" Margin="0,0,5,0" Width="40" Content="Frame:" />
-                    <TextBox Grid.Row="1" Grid.Column="8" x:Name="txtVideoFrame" Width="70" Text="1"
+                    <Label Grid.Row="1" Grid.Column="5" Margin="0,0,5,0" Width="40" Content="Frame:" />
+                    <TextBox Grid.Row="1" Grid.Column="6" x:Name="txtVideoFrame" Width="70" Text="1"
                              TextAlignment="Right" TextChanged="txtVideoFrame_TextChanged" />
+                    <Button Grid.Row="1" Grid.Column="7" x:Name="btnSetStart" Margin="10,0,5,0" Width="60"
+                            Content="Set Start" Click="btnSetStart_Click" />
+                    <Button Grid.Row="1" Grid.Column="8" x:Name="btnSetEnd" Margin="0,0,10,0" Width="60"
+                            Content="Set End" Click="btnSetEnd_Click" />
+                    <TextBlock Grid.Row="1" Grid.Column="9" x:Name="txtCurrentTime" Text="0.00s"
+                               FontSize="14" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <StackPanel Grid.Row="1" Grid.Column="10" Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <Button x:Name="btnZoomOut" Content="-" Width="22" FontFamily="Arial"
+                                Click="btnZoomOut_Click" />
+                        <TextBlock x:Name="txtZoomPercent" Text="100%" FontSize="14"
+                                   VerticalAlignment="Center" Margin="4,0,4,0" />
+                        <Button x:Name="btnZoomIn" Content="+" Width="22" FontFamily="Arial"
+                                Click="btnZoomIn_Click" />
+                    </StackPanel>
                 </Grid>
             </GroupBox>
         </Grid>
@@ -334,9 +363,9 @@
                             <ColumnDefinition Width="1*" />
                             <ColumnDefinition Width="1*" />
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="Save" x:Name="btnSaveState" Margin="0,0,5,0"
+                        <Button Grid.Column="0" Content="Save Project" x:Name="btnSaveState" Margin="0,0,5,0"
                                 Click="btnSaveState_Click" />
-                        <Button Grid.Column="1" Content="Load" x:Name="btnLoadState" Margin="5,0,0,0"
+                        <Button Grid.Column="1" Content="Reload Project" x:Name="btnLoadState" Margin="5,0,0,0"
                                 Click="btnLoadState_Click" />
                     </Grid>
                     <Button Grid.Row="5" Grid.ColumnSpan="2" Content="Close and Return to Start Window"
@@ -344,5 +373,11 @@
                 </Grid>
             </GroupBox>
         </Grid>
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,6,0,0" FontSize="11"
+                   Foreground="{DynamicResource secondaryLight}">
+            <Run Text="Frame Step" FontWeight="Bold" /> Left/Right
+            <Run Text="  " />
+            <Run Text="Timeline Zoom" FontWeight="Bold" /> +/-
+        </TextBlock>
     </Grid>
 </Window>

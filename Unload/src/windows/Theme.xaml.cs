@@ -12,8 +12,7 @@ namespace Themes {
 
             if (window.WindowState == WindowState.Maximized) {
                 window.WindowState = WindowState.Normal;
-            }
-            else if (window.WindowState == WindowState.Normal) {
+            } else if (window.WindowState == WindowState.Normal) {
                 window.WindowState = WindowState.Maximized;
             }
         }

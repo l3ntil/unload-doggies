@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
@@ -10,10 +10,11 @@
 		<EnableNETAnalyzers>true</EnableNETAnalyzers>
 		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 		<Version>1.3.0</Version>
+		<InformationalVersion>1.3.0</InformationalVersion>
 		<Authors>milankarman</Authors>
 		<Description>An advanced automatic speedrun load time remover for community verifiers.</Description>
 		<PackageLicenseFile>LICENSE</PackageLicenseFile>
-		<PackageProjectUrl>https://github.com/milankarman/Unload</PackageProjectUrl>
+		<PackageProjectUrl>https://gitlab.com/dogstuff/unload-dogstuff</PackageProjectUrl>
 		<PackageIcon>icon.png</PackageIcon>
 		<PackageIconUrl />
 		<RepositoryUrl>https://github.com/milankarman/Unload</RepositoryUrl>
@@ -84,5 +85,15 @@
 			<DependentUpon>Settings.settings</DependentUpon>
 		</Compile>
 	</ItemGroup>
+
+	<Target Name="SetGitVersion" BeforeTargets="GetAssemblyVersion;GenerateNuspec">
+		<Exec Command="git describe --tags --always" ConsoleToMsBuild="true" StandardOutputImportance="low" IgnoreExitCode="true">
+			<Output TaskParameter="ConsoleOutput" PropertyName="GitDescribe" />
+			<Output TaskParameter="ExitCode" PropertyName="GitExitCode" />
+		</Exec>
+		<PropertyGroup Condition="'$(GitExitCode)' == '0' AND '$(GitDescribe)' != ''">
+			<InformationalVersion>$(GitDescribe)</InformationalVersion>
+		</PropertyGroup>
+	</Target>
 
 </Project>

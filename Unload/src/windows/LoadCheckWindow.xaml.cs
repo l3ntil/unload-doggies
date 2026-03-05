@@ -81,7 +81,7 @@ namespace unload {
 
             InitializeComponent();
             DataContext = this;
-            Title += $" {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion} - Load Checking";
+            Title += $" - {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion} - Load Checking";
 
             try {
                 largeStepSize = Settings.Default.LargeAdjustmentStepSize;
@@ -160,8 +160,7 @@ namespace unload {
 
             if (frameIndex > 1) {
                 SetFrameImage(imgStartFrameBefore, frameIndex - 1, "frame before load start");
-            }
-            else {
+            } else {
                 imgStartFrameBefore.Source = null;
             }
         }
@@ -171,8 +170,7 @@ namespace unload {
 
             if (frameIndex < project.totalFrames) {
                 SetFrameImage(imgEndFrameAfter, frameIndex + 1, "frame after load end");
-            }
-            else {
+            } else {
                 imgEndFrameAfter.Source = null;
             }
         }

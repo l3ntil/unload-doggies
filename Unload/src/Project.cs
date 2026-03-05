@@ -110,8 +110,7 @@ namespace unload {
                         currentLoadStartFrame = i;
                         subsequentLoadFrame = true;
                     }
-                }
-                else if (subsequentLoadFrame) {
+                } else if (subsequentLoadFrame) {
                     int currentLoadEndFrame = i - 1;
                     int currentLoadTotalFrames = currentLoadEndFrame - currentLoadStartFrame + 1;
 
@@ -211,8 +210,7 @@ namespace unload {
             if (File.Exists(infoPath)) {
                 string existing = File.ReadAllText(infoPath);
                 info = JsonConvert.DeserializeObject<ProjectInfo>(existing) ?? new ProjectInfo(videoName, fps, totalFrames);
-            }
-            else {
+            } else {
                 info = new ProjectInfo(videoName, fps, totalFrames);
             }
 

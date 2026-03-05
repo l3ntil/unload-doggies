@@ -33,7 +33,7 @@ namespace unload {
         public StartWindow() {
             InitializeComponent();
 
-            Title += $" {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion}";
+            Title += $" - {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion}";
 
             try {
                 VideoProcessor.SetFFMpegPath();
@@ -67,8 +67,7 @@ namespace unload {
 
             if (previousVideos.Count > 0) {
                 lbxPreviousVideos.ItemsSource = previousVideos;
-            }
-            else {
+            } else {
                 lbxPreviousVideos.Visibility = Visibility.Hidden;
                 lblNoPreviousVideos.Visibility = Visibility.Visible;
             }
@@ -139,8 +138,7 @@ namespace unload {
 
                 if (existing != null) {
                     existing.LastOpened = DateTime.Now;
-                }
-                else {
+                } else {
                     PreviousVideo previousVideo = new(fileName, projectDirectory, DateTime.Now);
                     previousVideos.Add(previousVideo);
                 }
@@ -177,8 +175,7 @@ namespace unload {
 
                 if (dialog.SafeFileName == "project.json") {
                     projectDirectory = Path.GetDirectoryName(dialog.FileName);
-                }
-                else {
+                } else {
                     string? fileDirectory = Path.GetDirectoryName(dialog.FileName);
                     projectDirectory = Path.Join(workingDirectory ?? fileDirectory,
                         RemoveSymbols(dialog.SafeFileName));
