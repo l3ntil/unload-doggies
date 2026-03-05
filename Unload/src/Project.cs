@@ -220,12 +220,17 @@ namespace unload {
         }
 
         public SavedProjectState? LoadState() {
-            string infoPath = Path.Join(projectDirectory, "project.json");
-            if (!File.Exists(infoPath)) return null;
+            try {
+                string infoPath = Path.Join(projectDirectory, "project.json");
+                if (!File.Exists(infoPath)) return null;
 
-            string json = File.ReadAllText(infoPath);
-            ProjectInfo info = JsonConvert.DeserializeObject<ProjectInfo>(json);
-            return info?.State;
+                string json = File.ReadAllText(infoPath);
+                ProjectInfo info = JsonConvert.DeserializeObject<ProjectInfo>(json);
+                return info?.State;
+            }
+            catch {
+                return null;
+            }
         }
 
         public void RestoreState(Dictionary<int, string> hashedFramesBase64, List<DetectedLoadData>? detectedLoads,

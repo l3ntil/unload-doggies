@@ -375,9 +375,9 @@
         </Grid>
         <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,6,0,0" FontSize="11"
                    Foreground="{DynamicResource secondaryLight}">
-            <Run Text="Frame Step" FontWeight="Bold" /> Left/Right
+            <Run Text="Frame Step:" FontWeight="Bold" /> Left/Right
             <Run Text="  " />
-            <Run Text="Timeline Zoom" FontWeight="Bold" /> +/-
+            <Run Text="Timeline Zoom:" FontWeight="Bold" /> +/-
         </TextBlock>
     </Grid>
 </Window>

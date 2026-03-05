@@ -51,13 +51,8 @@ namespace unload {
             }
             catch (Exception ex) {
                 previousVideos = new();
-                try {
-                    Settings.Default.PreviousVideos = "[]";
-                    Settings.Default.Save();
-                }
-                catch {
-                    // Keep running with an empty in-memory list even if settings persistence fails.
-                }
+                Settings.Default.PreviousVideos = "[]";
+                Settings.Default.Save();
 
                 Graceful.ShowWarning(
                     "Your recent videos list was corrupted and has been reset.",

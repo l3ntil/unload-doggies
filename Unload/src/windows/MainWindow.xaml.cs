@@ -54,19 +54,13 @@ namespace unload {
             InitializeComponent();
             Title += $" - {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion} - {project.videoName}";
 
-            try {
-                stepSize = Settings.Default.FastForwardStepSize;
-                snapToDetectedLoads = Settings.Default.SnapToDetectedLoads;
-                saveLoadDetectionSettings = Settings.Default.SaveLoadDetectionSettings;
+            stepSize = Settings.Default.FastForwardStepSize;
+            snapToDetectedLoads = Settings.Default.SnapToDetectedLoads;
+            saveLoadDetectionSettings = Settings.Default.SaveLoadDetectionSettings;
 
-                if (saveLoadDetectionSettings) {
-                    minSimilarity = Settings.Default.MinimumSimilarity;
-                    minFrames = Settings.Default.MinimumFrames;
-                }
-            }
-            catch (Exception ex) {
-                MessageBox.Show($"Failed to load in user settings. {Environment.NewLine}{ex.Message}",
-                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (saveLoadDetectionSettings) {
+                minSimilarity = Settings.Default.MinimumSimilarity;
+                minFrames = Settings.Default.MinimumFrames;
             }
 
             txtStepSize.Text = stepSize.ToString();
@@ -395,14 +389,7 @@ namespace unload {
         }
 
         private void RestoreProjectState() {
-            SavedProjectState? state;
-            try {
-                state = project.LoadState();
-            }
-            catch {
-                return;
-            }
-
+            SavedProjectState? state = project.LoadState();
             if (state == null) return;
 
             // Restore crop sliders

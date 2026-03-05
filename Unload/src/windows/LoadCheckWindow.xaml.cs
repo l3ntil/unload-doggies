@@ -83,13 +83,7 @@ namespace unload {
             DataContext = this;
             Title += $" - {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion} - Load Checking";
 
-            try {
-                largeStepSize = Settings.Default.LargeAdjustmentStepSize;
-            }
-            catch (Exception ex) {
-                MessageBox.Show($"Failed to load in user settings. {Environment.NewLine}{ex.Message}",
-                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+            largeStepSize = Settings.Default.LargeAdjustmentStepSize;
 
             txtStepSize.Text = largeStepSize.ToString();
 
