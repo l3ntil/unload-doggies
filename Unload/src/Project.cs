@@ -23,6 +23,7 @@ namespace unload {
         public int UsedEndFrame { get; private set; }
         public double UsedMinSimilarity { get; private set; }
         public int UsedMinLoadFrames { get; private set; }
+        public int UsedBridgeGapFrames { get; private set; }
 
         public Project(string _projectDirectory, string _videoName, int _totalFrames, double _fps) {
             projectDirectory = _projectDirectory;
@@ -63,7 +64,7 @@ namespace unload {
 
         // Compares every frame hash against the picked loads hashes and stores them
         public void DetectLoadFrames(double minSimilarity,
-            List<PickedLoadFrame> pickedLoads, Rectangle crop) {
+            List<PickedLoadFrame> pickedLoads, Rectangle crop, int bridgeGapFrames = 0) {
             DetectedLoads.Clear();
 
             Bitmap[] loadFrames = new Bitmap[pickedLoads.Count];
@@ -140,8 +141,26 @@ namespace unload {
                 TryAddLoad(UsedEndFrame - 1);
             }
 
+            // Bridge gap post-processing: merge loads separated by <= bridgeGapFrames
+            if (bridgeGapFrames > 0) {
+                bool merged = true;
+                while (merged) {
+                    merged = false;
+                    for (int i = 0; i < DetectedLoads.Count - 1; i++) {
+                        int gap = DetectedLoads[i + 1].StartFrame - DetectedLoads[i].EndFrame - 1;
+                        if (gap <= bridgeGapFrames) {
+                            DetectedLoads[i].EndFrame = DetectedLoads[i + 1].EndFrame;
+                            DetectedLoads.RemoveAt(i + 1);
+                            merged = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
             UsedMinSimilarity = minSimilarity;
             UsedMinLoadFrames = 0;
+            UsedBridgeGapFrames = bridgeGapFrames;
         }
 
         // Orders loads and updates their load numbers
@@ -212,6 +231,7 @@ namespace unload {
             lines.Add("Unload Settings");
             lines.Add($"Minimum similarity,\"{UsedMinSimilarity}\"");
             lines.Add($"Minimum frames,{UsedMinLoadFrames}");
+            lines.Add($"Bridge gap frames,{UsedBridgeGapFrames}");
             lines.Add($"Start frame,{UsedStartFrame}");
             lines.Add($"End frame,{UsedEndFrame}");
 

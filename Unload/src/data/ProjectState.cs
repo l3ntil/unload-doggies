@@ -21,6 +21,7 @@ namespace unload {
         public Dictionary<int, string>? HashedFrames { get; set; }
         public double MinSimilarity { get; set; }
         public int MinLoadFrames { get; set; }
+        public int BridgeGapFrames { get; set; }
     }
 
     public class DetectedLoadData {

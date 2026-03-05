@@ -45,6 +45,7 @@ namespace unload {
         private readonly bool scrollToCurrentLoad = true;
         private readonly double minSimilarity = 0.95;
         private readonly int minFrames = 1;
+        private readonly int bridgeGapFrames = 0;
         private bool saveLoadDetectionSettings = false;
         private readonly HashSet<string> shownFrameWarnings = new();
         private int highlightedLoadIndex = -1;
@@ -64,6 +65,7 @@ namespace unload {
             if (saveLoadDetectionSettings) {
                 minSimilarity = Settings.Default.MinimumSimilarity;
                 minFrames = Settings.Default.MinimumFrames;
+                bridgeGapFrames = Settings.Default.BridgeGapFrames;
             }
 
             txtStepSize.Text = stepSize.ToString();
@@ -72,6 +74,7 @@ namespace unload {
             cbxSaveLoadDetectionSettings.IsChecked = saveLoadDetectionSettings;
             txtMinSimilarity.Text = minSimilarity.ToString();
             txtMinFrames.Text = minFrames.ToString();
+            txtBridgeGapFrames.Text = bridgeGapFrames.ToString();
 
             UpdateDetectedLoads();
 
@@ -394,6 +397,7 @@ namespace unload {
                     ProjectStateName = projectState.ToString(),
                     MinSimilarity = double.TryParse(txtMinSimilarity.Text, out double ms) ? ms : 0.95,
                     MinLoadFrames = int.TryParse(txtMinFrames.Text, out int mf) ? mf : 1,
+                    BridgeGapFrames = int.TryParse(txtBridgeGapFrames.Text, out int bgf) ? bgf : 0,
                 };
 
                 // Save hashed frames
@@ -452,9 +456,10 @@ namespace unload {
             if (state.StartFrame > 0) txtStartFrame.Text = state.StartFrame.ToString();
             if (state.EndFrame > 0) txtEndFrame.Text = state.EndFrame.ToString();
 
-            // Restore min similarity / min frames
+            // Restore min similarity / min frames / bridge gap
             txtMinSimilarity.Text = state.MinSimilarity.ToString();
             txtMinFrames.Text = state.MinLoadFrames.ToString();
+            txtBridgeGapFrames.Text = state.BridgeGapFrames.ToString();
 
             // Restore hashed frames and detection parameters
             if (state.HashedFrames != null && state.HashedFrames.Count > 0) {
@@ -498,6 +503,8 @@ namespace unload {
 
             txtPickedMinFrames.PreviewTextInput += TextBoxValidator.ForceInteger;
             txtPickedMaxFrames.PreviewTextInput += TextBoxValidator.ForceInteger;
+
+            txtBridgeGapFrames.PreviewTextInput += TextBoxValidator.ForceInteger;
 
             txtFPS.PreviewTextInput += TextBoxValidator.ForceDouble;
             txtMinSimilarity.PreviewTextInput += TextBoxValidator.ForceDouble;
@@ -873,7 +880,11 @@ namespace unload {
                     return;
                 }
 
-                project.DetectLoadFrames(minSimilarity, pickedLoadingFrames, GetSliderCropRect());
+                if (!Graceful.TryGetInt(txtBridgeGapFrames, "bridge gap frames", out int bridgeGap, 0)) {
+                    return;
+                }
+
+                project.DetectLoadFrames(minSimilarity, pickedLoadingFrames, GetSliderCropRect(), bridgeGap);
 
                 if (project.DetectedLoads.Count > 0) {
                     SetProjectState(ProjectState.DETECTED_LOADS);
@@ -1045,13 +1056,15 @@ namespace unload {
 
             if (saveLoadDetectionSettings) {
                 if (!Graceful.TryGetInt(txtMinFrames, "minimum frames", out int minimumFrames, 1) ||
-                    !Graceful.TryGetDouble(txtMinSimilarity, "minimum similarity", out double minimumSimilarity, 0, 1)) {
+                    !Graceful.TryGetDouble(txtMinSimilarity, "minimum similarity", out double minimumSimilarity, 0, 1) ||
+                    !Graceful.TryGetInt(txtBridgeGapFrames, "bridge gap frames", out int bgFrames, 0)) {
                     e.Cancel = true;
                     return;
                 }
 
                 Settings.Default.MinimumFrames = minimumFrames;
                 Settings.Default.MinimumSimilarity = minimumSimilarity;
+                Settings.Default.BridgeGapFrames = bgFrames;
             }
             try {
                 Settings.Default.Save();
