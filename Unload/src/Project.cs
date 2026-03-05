@@ -7,10 +7,8 @@ using System.Threading;
 using Newtonsoft.Json;
 using Shipwreck.Phash;
 
-namespace unload
-{
-    public class Project
-    {
+namespace unload {
+    public class Project {
         public readonly string projectDirectory;
         public readonly string framesDirectory;
         public readonly string videoName;
@@ -26,11 +24,10 @@ namespace unload
         public double UsedMinSimilarity { get; private set; }
         public int UsedMinLoadFrames { get; private set; }
 
-        public Project(string _projectDirectory, string _videoName, int _totalFrames, double _fps)
-        {
+        public Project(string _projectDirectory, string _videoName, int _totalFrames, double _fps) {
             projectDirectory = _projectDirectory;
             framesDirectory = Path.Join(_projectDirectory, "frames");
-            videoName = _videoName; 
+            videoName = _videoName;
             totalFrames = _totalFrames;
             fps = _fps;
 
@@ -39,8 +36,7 @@ namespace unload
         }
 
         // Returns the similarity of 2 frames ranging from 0 to 1
-        public float GetSimilarity(int frame1Index, int frame2Index, Rectangle crop)
-        {
+        public float GetSimilarity(int frame1Index, int frame2Index, Rectangle crop) {
             Bitmap frame1 = new(Path.Join(framesDirectory, $"{frame1Index}.jpg"));
             Bitmap frame2 = new(Path.Join(framesDirectory, $"{frame2Index}.jpg"));
 
@@ -52,8 +48,7 @@ namespace unload
 
         // Crops and hashes every video frame in the selected range and stores it for later comparisons
         public void PrepareFrames(int startFrame, int endFrame, Rectangle crop,
-            CancellationTokenSource cts, Action<double> onProgress, Action onFinished)
-        {
+            CancellationTokenSource cts, Action<double> onProgress, Action onFinished) {
             HashedFrames = ImageProcessor.CropAndPhashFolder(framesDirectory, crop, startFrame,
                  endFrame, cts, onProgress, onFinished);
 
@@ -62,21 +57,18 @@ namespace unload
         }
 
         // Clears the prepared frames
-        public void ClearFrames()
-        {
+        public void ClearFrames() {
             HashedFrames.Clear();
         }
 
         // Compares every frame hash against the picked loads hashes and stores them
         public void DetectLoadFrames(double minSimilarity,
-            List<PickedLoadFrame> pickedLoads, Rectangle crop)
-        {
+            List<PickedLoadFrame> pickedLoads, Rectangle crop) {
             DetectedLoads.Clear();
 
             Bitmap[] loadFrames = new Bitmap[pickedLoads.Count];
 
-            for (int i = 0; i < pickedLoads.Count; i++)
-            {
+            for (int i = 0; i < pickedLoads.Count; i++) {
                 Bitmap loadFrame = new(Path.Join(framesDirectory, $"{pickedLoads[i].FrameIndex}.jpg"));
                 loadFrames[i] = ImageProcessor.CropImage(loadFrame, crop);
             }
@@ -94,46 +86,38 @@ namespace unload
             double[] cumulativeSimilarity = new double[pickedLoads.Count];
 
             // Check every frame similarities to the load images against the minimum similarity and list them as loads
-            for (int i = UsedStartFrame; i < UsedEndFrame; i++)
-            {
+            for (int i = UsedStartFrame; i < UsedEndFrame; i++) {
                 bool isLoadFrame = false;
 
-                for (int j = 0; j < frameSimilarities[i].Length; j++)
-                {
-                    if (frameSimilarities[i][j] > minSimilarity)
-                    {
+                for (int j = 0; j < frameSimilarities[i].Length; j++) {
+                    if (frameSimilarities[i][j] > minSimilarity) {
                         isLoadFrame = true;
                         break;
                     }
                 }
 
-                if (isLoadFrame && i < UsedEndFrame)
-                {
+                if (isLoadFrame && i < UsedEndFrame) {
                     loadFrameCounter += 1;
 
                     // Accumulate similarity for each picked load
-                    for (int j = 0; j < pickedLoads.Count; j++)
-                    {
+                    for (int j = 0; j < pickedLoads.Count; j++) {
                         cumulativeSimilarity[j] += frameSimilarities[i][j];
                     }
 
                     // If the previous frame wasn't a load frame then mark this as a new loading screen
-                    if (!subsequentLoadFrame)
-                    {
+                    if (!subsequentLoadFrame) {
                         loadScreenCounter += 1;
                         currentLoadStartFrame = i;
                         subsequentLoadFrame = true;
                     }
                 }
-                else if (subsequentLoadFrame)
-                {
+                else if (subsequentLoadFrame) {
                     int currentLoadEndFrame = i - 1;
                     int currentLoadTotalFrames = currentLoadEndFrame - currentLoadStartFrame + 1;
 
                     // Determine best-match picked load by highest cumulative similarity
                     int bestMatchIndex = 0;
-                    for (int j = 1; j < pickedLoads.Count; j++)
-                    {
+                    for (int j = 1; j < pickedLoads.Count; j++) {
                         if (cumulativeSimilarity[j] > cumulativeSimilarity[bestMatchIndex])
                             bestMatchIndex = j;
                     }
@@ -143,8 +127,7 @@ namespace unload
 
                     // Apply per-load min/max filtering
                     if (currentLoadTotalFrames >= minFrames &&
-                        (maxFrames == 0 || currentLoadTotalFrames <= maxFrames))
-                    {
+                        (maxFrames == 0 || currentLoadTotalFrames <= maxFrames)) {
                         DetectedLoads.Add(new DetectedLoad(loadScreenCounter, currentLoadStartFrame, currentLoadEndFrame));
                     }
 
@@ -159,58 +142,49 @@ namespace unload
         }
 
         // Orders loads and updates their load numbers
-        public void OrderLoads()
-        {
+        public void OrderLoads() {
             DetectedLoads = DetectedLoads.OrderBy(i => i.StartFrame).ToList();
 
-            for (int i = 0; i < DetectedLoads.Count; i++)
-            {
+            for (int i = 0; i < DetectedLoads.Count; i++) {
                 DetectedLoads[i].Number = i + 1;
             }
         }
 
         // Returns the total detected load frames
-        public int GetDetectedLoadFrames()
-        {
+        public int GetDetectedLoadFrames() {
             int frames = 0;
 
-            foreach (DetectedLoad load in DetectedLoads)
-            {
+            foreach (DetectedLoad load in DetectedLoads) {
                 frames += load.EndFrame - load.StartFrame + 1;
             }
 
             return frames;
         }
 
-        public TimeSpan GetTotalTime()
-        {
+        public TimeSpan GetTotalTime() {
             double totalSecondsDouble = (UsedEndFrame - UsedStartFrame + 1) / fps;
             return TimeSpan.FromSeconds(Math.Round(totalSecondsDouble, 3));
         }
 
-        public TimeSpan GetLoadlessTime()
-        {
+        public TimeSpan GetLoadlessTime() {
             int loadlessFrames = (UsedEndFrame - UsedStartFrame + 1) - GetDetectedLoadFrames();
             double loadlessSecondsDouble = loadlessFrames / fps;
             return TimeSpan.FromSeconds(Math.Round(loadlessSecondsDouble, 3));
         }
 
-        public TimeSpan GetTimeSpentLoading()
-        {
+        public TimeSpan GetTimeSpentLoading() {
             double loadlessSecondsDouble = GetDetectedLoadFrames() / fps;
             return TimeSpan.FromSeconds(Math.Round(loadlessSecondsDouble, 3));
         }
 
-        public void ExportCSV(string path)
-        {
+        public void ExportCSV(string path) {
             List<string> lines = new()
             {
                 "Loading Screens",
                 "#,First,Last,Total"
             };
 
-            foreach (DetectedLoad load in DetectedLoads)
-            {
+            foreach (DetectedLoad load in DetectedLoads) {
                 lines.Add($"{load.Number},{load.StartFrame},{load.EndFrame},{load.EndFrame - load.StartFrame + 1}");
             }
 
@@ -230,18 +204,15 @@ namespace unload
             File.WriteAllLines(path, lines);
         }
 
-        public void SaveState(SavedProjectState state)
-        {
+        public void SaveState(SavedProjectState state) {
             string infoPath = Path.Join(projectDirectory, "project.json");
             ProjectInfo info;
 
-            if (File.Exists(infoPath))
-            {
+            if (File.Exists(infoPath)) {
                 string existing = File.ReadAllText(infoPath);
                 info = JsonConvert.DeserializeObject<ProjectInfo>(existing) ?? new ProjectInfo(videoName, fps, totalFrames);
             }
-            else
-            {
+            else {
                 info = new ProjectInfo(videoName, fps, totalFrames);
             }
 
@@ -250,8 +221,7 @@ namespace unload
             File.WriteAllText(infoPath, json);
         }
 
-        public SavedProjectState? LoadState()
-        {
+        public SavedProjectState? LoadState() {
             string infoPath = Path.Join(projectDirectory, "project.json");
             if (!File.Exists(infoPath)) return null;
 
@@ -261,19 +231,15 @@ namespace unload
         }
 
         public void RestoreState(Dictionary<int, string> hashedFramesBase64, List<DetectedLoadData>? detectedLoads,
-            int startFrame, int endFrame, double minSimilarity, int minLoadFrames)
-        {
+            int startFrame, int endFrame, double minSimilarity, int minLoadFrames) {
             HashedFrames = new Dictionary<int, Digest>();
-            foreach (var kvp in hashedFramesBase64)
-            {
+            foreach (var kvp in hashedFramesBase64) {
                 HashedFrames[kvp.Key] = Base64ToDigest(kvp.Value);
             }
 
             DetectedLoads = new List<DetectedLoad>();
-            if (detectedLoads != null)
-            {
-                foreach (var d in detectedLoads)
-                {
+            if (detectedLoads != null) {
+                foreach (var d in detectedLoads) {
                     DetectedLoads.Add(new DetectedLoad(d.Number, d.StartFrame, d.EndFrame));
                 }
             }
@@ -284,13 +250,11 @@ namespace unload
             UsedMinLoadFrames = minLoadFrames;
         }
 
-        public static string DigestToBase64(Digest d)
-        {
+        public static string DigestToBase64(Digest d) {
             return Convert.ToBase64String(d.Coefficients);
         }
 
-        public static Digest Base64ToDigest(string b64)
-        {
+        public static Digest Base64ToDigest(string b64) {
             return new Digest { Coefficients = Convert.FromBase64String(b64) };
         }
     }

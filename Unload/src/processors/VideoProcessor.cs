@@ -6,15 +6,12 @@ using System.Threading.Tasks;
 using Xabe.FFmpeg;
 using Xabe.FFmpeg.Downloader;
 
-namespace unload
-{
-    public static class VideoProcessor
-    {
+namespace unload {
+    public static class VideoProcessor {
         private const string FFMPEG_PATH = "./ffmpeg";
 
         // Points the FFmpeg library to the right executables
-        public static void SetFFMpegPath()
-        {
+        public static void SetFFMpegPath() {
             FFmpeg.SetExecutablesPath(FFMPEG_PATH);
 #if DEBUG
             // Automatically downloads FFmpeg useful for development
@@ -24,8 +21,7 @@ namespace unload
 
         // Outputs a video file as images of every individual frame in the specified directory
         public static async Task<IConversionResult> ConvertToImageSequence(string inputPath, string outputPath, TimeSpan startTime,
-            TimeSpan endTime, int frameWidth, int frameHeight, double fps, CancellationTokenSource cts, Action<double> onProgress)
-        {
+            TimeSpan endTime, int frameWidth, int frameHeight, double fps, CancellationTokenSource cts, Action<double> onProgress) {
             // Reads in the video file
             IMediaInfo info = await FFmpeg.GetMediaInfo(inputPath).ConfigureAwait(false);
             IVideoStream? videoStream = info.VideoStreams.FirstOrDefault();
@@ -46,8 +42,7 @@ namespace unload
                 .SetOutput(Path.Join(outputPath, "%d.jpg"));
 
             // Notifies the calling location on the progress of converting
-            conversion.OnProgress += (sender, args) =>
-            {
+            conversion.OnProgress += (sender, args) => {
                 double percent = Math.Round(args.Duration.TotalSeconds / endTime.TotalSeconds * 100, 2);
                 onProgress(percent);
             };

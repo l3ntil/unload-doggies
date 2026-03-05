@@ -1,16 +1,13 @@
 using System.Collections.Generic;
 
-namespace unload
-{
-    public class PickedLoadFrameData
-    {
+namespace unload {
+    public class PickedLoadFrameData {
         public int FrameIndex { get; set; }
         public int MinFrames { get; set; } = 1;
         public int MaxFrames { get; set; } = 0;
     }
 
-    public class SavedProjectState
-    {
+    public class SavedProjectState {
         public List<int>? PickedLoadFrames { get; set; }
         public List<PickedLoadFrameData>? PickedLoadFrameSettings { get; set; }
         public double CropTop { get; set; }
@@ -26,8 +23,7 @@ namespace unload
         public int MinLoadFrames { get; set; }
     }
 
-    public class DetectedLoadData
-    {
+    public class DetectedLoadData {
         public int Number { get; set; }
         public int StartFrame { get; set; }
         public int EndFrame { get; set; }
