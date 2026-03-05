@@ -880,7 +880,7 @@ namespace unload {
                     return;
                 }
 
-                if (!Graceful.TryGetInt(txtBridgeGapFrames, "bridge gap frames", out int bridgeGap, 0)) {
+                if (!Graceful.TryGetInt(txtBridgeGapFrames, "gap tolerance", out int bridgeGap, 0)) {
                     return;
                 }
 
@@ -1057,7 +1057,7 @@ namespace unload {
             if (saveLoadDetectionSettings) {
                 if (!Graceful.TryGetInt(txtMinFrames, "minimum frames", out int minimumFrames, 1) ||
                     !Graceful.TryGetDouble(txtMinSimilarity, "minimum similarity", out double minimumSimilarity, 0, 1) ||
-                    !Graceful.TryGetInt(txtBridgeGapFrames, "bridge gap frames", out int bgFrames, 0)) {
+                    !Graceful.TryGetInt(txtBridgeGapFrames, "gap tolerance", out int bgFrames, 0)) {
                     e.Cancel = true;
                     return;
                 }

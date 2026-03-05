@@ -231,7 +231,7 @@ namespace unload {
             lines.Add("Unload Settings");
             lines.Add($"Minimum similarity,\"{UsedMinSimilarity}\"");
             lines.Add($"Minimum frames,{UsedMinLoadFrames}");
-            lines.Add($"Bridge gap frames,{UsedBridgeGapFrames}");
+            lines.Add($"Gap tolerance (frames),{UsedBridgeGapFrames}");
             lines.Add($"Start frame,{UsedStartFrame}");
             lines.Add($"End frame,{UsedEndFrame}");
 
