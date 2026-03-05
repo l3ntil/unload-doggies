@@ -4,8 +4,13 @@ stages: [build, release]
   stage: build
   image: mcr.microsoft.com/dotnet/sdk:8.0
   script:
+    - apt-get update -qq && apt-get install -yqq zip wget unzip
+    - wget -q https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip -O ffmpeg.zip
+    - unzip -q ffmpeg.zip
+    - mkdir -p Unload/ffmpeg
+    - cp ffmpeg-master-latest-win64-gpl/bin/ffmpeg.exe Unload/ffmpeg/
+    - cp ffmpeg-master-latest-win64-gpl/bin/ffprobe.exe Unload/ffmpeg/
     - dotnet publish Unload/Unload.csproj -c $CONFIG -r win-x64 --self-contained -o ./publish
-    - apt-get update -qq && apt-get install -yqq zip
     - cd publish && zip -r ../Unload-Doggies-${SUFFIX}.zip .
   artifacts:
     paths:
