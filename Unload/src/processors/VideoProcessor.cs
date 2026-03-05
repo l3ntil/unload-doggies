@@ -34,6 +34,8 @@ namespace unload {
             foreach (string dir in segmentDirs) Directory.CreateDirectory(dir);
 
             try {
+                const double conversionWeight = 0.9;
+
                 var tasks = Enumerable.Range(0, segmentCount).Select(seg => {
                     TimeSpan segStart = startTime + TimeSpan.FromSeconds(seg * segmentDuration);
                     TimeSpan segEnd = seg == segmentCount - 1 ? endTime : startTime + TimeSpan.FromSeconds((seg + 1) * segmentDuration);
@@ -44,7 +46,7 @@ namespace unload {
 
                     conversion.OnProgress += (_, args) => {
                         segmentProgress[seg] = Math.Min(args.Duration.TotalSeconds / segDur, 1.0);
-                        onProgress(Math.Round(segmentProgress.Sum() / segmentCount * 100, 2));
+                        onProgress(Math.Round(segmentProgress.Sum() / segmentCount * conversionWeight * 100, 2));
                     };
 
                     return conversion.Start(cts.Token);
@@ -53,15 +55,20 @@ namespace unload {
                 IConversionResult[] results = await Task.WhenAll(tasks);
 
                 // Renumber and move all segment frames into sequential output
+                int totalFiles = segmentDirs.Sum(dir => Directory.GetFiles(dir, "*.jpg").Length);
+                int movedFiles = 0;
                 int frameOffset = 0;
                 foreach (string dir in segmentDirs) {
                     var files = Directory.GetFiles(dir, "*.jpg")
                         .OrderBy(f => int.Parse(Path.GetFileNameWithoutExtension(f)))
                         .ToArray();
 
-                    for (int j = 0; j < files.Length; j++)
+                    for (int j = 0; j < files.Length; j++) {
                         File.Move(files[j], Path.Join(outputPath, $"{frameOffset + j + 1}.jpg"));
+                        movedFiles++;
+                    }
 
+                    onProgress(Math.Round((conversionWeight + (1 - conversionWeight) * movedFiles / totalFiles) * 100, 2));
                     frameOffset += files.Length;
                 }
 
