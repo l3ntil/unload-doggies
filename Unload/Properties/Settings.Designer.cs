@@ -142,5 +142,29 @@ namespace unload.Properties {
                 this["BridgeGapFrames"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool LeftPanelCollapsed {
+            get {
+                return ((bool)(this["LeftPanelCollapsed"]));
+            }
+            set {
+                this["LeftPanelCollapsed"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool RightPanelCollapsed {
+            get {
+                return ((bool)(this["RightPanelCollapsed"]));
+            }
+            set {
+                this["RightPanelCollapsed"] = value;
+            }
+        }
     }
 }

@@ -91,6 +91,9 @@ namespace unload {
 
             RestoreProjectState();
 
+            if (Settings.Default.LeftPanelCollapsed) SetLeftPanelCollapsed(true);
+            if (Settings.Default.RightPanelCollapsed) SetRightPanelCollapsed(true);
+
             ready = true;
 
             SetVideoFrame(1);
@@ -665,12 +668,60 @@ namespace unload {
                 if (!TryGetFrameTextValue(txtVideoFrame, "video frame", out int currentFrame)) return;
                 txtVideoFrame.Text = (currentFrame + 1).ToString();
                 e.Handled = true;
+            } else if (e.Key == Key.OemOpenBrackets) {
+                SetLeftPanelCollapsed(gridLeft.Visibility == Visibility.Visible);
+                e.Handled = true;
+            } else if (e.Key == Key.OemCloseBrackets) {
+                SetRightPanelCollapsed(gridRight.Visibility == Visibility.Visible);
+                e.Handled = true;
             } else if (e.Key == Key.OemPlus || e.Key == Key.Add) {
                 UpdateZoom(zoomScale * 1.25);
                 e.Handled = true;
             } else if (e.Key == Key.OemMinus || e.Key == Key.Subtract) {
                 UpdateZoom(zoomScale / 1.25);
                 e.Handled = true;
+            }
+        }
+
+        private void btnToggleLeft_Click(object sender, RoutedEventArgs e) {
+            SetLeftPanelCollapsed(gridLeft.Visibility == Visibility.Visible);
+        }
+
+        private void btnToggleRight_Click(object sender, RoutedEventArgs e) {
+            SetRightPanelCollapsed(gridRight.Visibility == Visibility.Visible);
+        }
+
+        private void SetLeftPanelCollapsed(bool collapsed) {
+            if (collapsed) {
+                gridLeft.Visibility = Visibility.Collapsed;
+                colLeft.Width = GridLength.Auto;
+                btnToggleLeft.Content = "►";
+                Grid.SetColumn(btnToggleLeft, 1);
+                btnToggleLeft.HorizontalAlignment = HorizontalAlignment.Left;
+                txtVideoHeader.Margin = new Thickness(14, 0, 0, 0);
+            } else {
+                gridLeft.Visibility = Visibility.Visible;
+                colLeft.Width = new GridLength(300);
+                btnToggleLeft.Content = "◄";
+                Grid.SetColumn(btnToggleLeft, 0);
+                btnToggleLeft.HorizontalAlignment = HorizontalAlignment.Right;
+                txtVideoHeader.Margin = new Thickness(0);
+            }
+        }
+
+        private void SetRightPanelCollapsed(bool collapsed) {
+            if (collapsed) {
+                gridRight.Visibility = Visibility.Collapsed;
+                colRight.Width = GridLength.Auto;
+                btnToggleRight.Content = "◄";
+                Grid.SetColumn(btnToggleRight, 1);
+                btnToggleRight.HorizontalAlignment = HorizontalAlignment.Right;
+            } else {
+                gridRight.Visibility = Visibility.Visible;
+                colRight.Width = new GridLength(300);
+                btnToggleRight.Content = "►";
+                Grid.SetColumn(btnToggleRight, 2);
+                btnToggleRight.HorizontalAlignment = HorizontalAlignment.Left;
             }
         }
 
@@ -824,13 +875,13 @@ namespace unload {
 
         private void txtPickedLabel_LostFocus(object sender, RoutedEventArgs e) {
             if (selectedPickedLoad < 0 || selectedPickedLoad >= pickedLoadingFrames.Count) return;
-            
+
             // Don't save if text matches the placeholder
             string text = txtPickedLabel.Text;
             if (text == GetPickedLoadPlaceholder()) text = "";
-            
+
             pickedLoadingFrames[selectedPickedLoad].Label = text;
-            
+
             UpdatePickedLoadLabel();
             SaveProjectState();
         }
@@ -1093,6 +1144,8 @@ namespace unload {
 
             Settings.Default.SnapToDetectedLoads = cbxSnapLoads.IsChecked ?? true;
             Settings.Default.ScrollToCurrentLoad = cbxScrollToCurrentLoad.IsChecked ?? true;
+            Settings.Default.LeftPanelCollapsed = gridLeft.Visibility == Visibility.Collapsed;
+            Settings.Default.RightPanelCollapsed = gridRight.Visibility == Visibility.Collapsed;
             if (!Graceful.TryGetInt(txtStepSize, "fast forward step size", out int fastForwardStepSize, 1)) {
                 e.Cancel = true;
                 return;

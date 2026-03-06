@@ -64,16 +64,29 @@
             <RowDefinition Height="auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300" />
+            <ColumnDefinition x:Name="colLeft" Width="300" />
             <ColumnDefinition />
-            <ColumnDefinition Width="300" />
+            <ColumnDefinition x:Name="colRight" Width="300" />
         </Grid.ColumnDefinitions>
+        <Button x:Name="btnToggleLeft" Grid.Column="0" Grid.Row="0" Content="◄"
+                Width="20" Height="20" Padding="0" FontFamily="Arial" FontSize="10"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,1,1,0" Panel.ZIndex="1"
+                Click="btnToggleLeft_Click" />
+        <Button x:Name="btnToggleRight" Grid.Column="2" Grid.Row="0" Content="►"
+                Width="20" Height="20" Padding="0" FontFamily="Arial" FontSize="10"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
+                Margin="1,1,0,0" Panel.ZIndex="1"
+                Click="btnToggleRight_Click" />
         <Grid x:Name="gridCenter" Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition />
                 <RowDefinition Height="auto" />
             </Grid.RowDefinitions>
-            <GroupBox x:Name="groupVideo" Header="Video">
+            <GroupBox x:Name="groupVideo">
+                <GroupBox.Header>
+                    <TextBlock x:Name="txtVideoHeader" Text="Video" />
+                </GroupBox.Header>
                 <Grid>
                     <Image x:Name="imageVideo" StretchDirection="Both" Stretch="Uniform" />
                     <TextBlock x:Name="lblLoadOverlay" Text="LOADING" Visibility="Collapsed"
@@ -161,7 +174,7 @@
                 </Grid>
             </GroupBox>
         </Grid>
-        <Grid x:Name="gridLeft" Margin="0,0,10,0">
+        <Grid x:Name="gridLeft" Grid.Column="0" Margin="0,0,10,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="auto" />
                 <RowDefinition Height="auto" />
@@ -400,6 +413,8 @@
             <Run Text="Frame Step:" FontWeight="Bold" /> Left/Right
             <Run Text="  " />
             <Run Text="Timeline Zoom:" FontWeight="Bold" /> +/-
+            <Run Text="  " />
+            <Run Text="Toggle Panels:" FontWeight="Bold" /> [/]
         </TextBlock>
     </Grid>
 </Window>
