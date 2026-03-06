@@ -99,7 +99,17 @@ namespace unload {
                 int maxFrames = pickedLoads[bestMatchIndex].MaxFrames;
 
                 if (totalFrames >= minFrames && (maxFrames == 0 || totalFrames <= maxFrames)) {
-                    DetectedLoads.Add(new DetectedLoad(loadScreenCounter, currentLoadStartFrame, endFrame));
+                    // Collect labels from all picked loads whose average similarity exceeds the threshold
+                    var matchedLabels = new List<string>();
+                    for (int j = 0; j < pickedLoads.Count; j++) {
+                        if (cumulativeSimilarity[j] / totalFrames > minSimilarity) {
+                            string label = !string.IsNullOrEmpty(pickedLoads[j].Label) ? pickedLoads[j].Label : $"#{j + 1}";
+                            matchedLabels.Add(label);
+                        }
+                    }
+
+                    DetectedLoads.Add(new DetectedLoad(loadScreenCounter, currentLoadStartFrame, endFrame,
+                        string.Join(", ", matchedLabels)));
                 }
             }
 
@@ -214,11 +224,11 @@ namespace unload {
             List<string> lines = new()
             {
                 "Loading Screens",
-                "#,First,Last,Total"
+                "#,First,Last,Total,Label"
             };
 
             foreach (DetectedLoad load in DetectedLoads) {
-                lines.Add($"{load.Number},{load.StartFrame},{load.EndFrame},{load.EndFrame - load.StartFrame + 1}");
+                lines.Add($"{load.Number},{load.StartFrame},{load.EndFrame},{load.EndFrame - load.StartFrame + 1},\"{load.MatchedReferences}\"");
             }
 
             lines.Add("");
@@ -278,7 +288,7 @@ namespace unload {
             DetectedLoads = new List<DetectedLoad>();
             if (detectedLoads != null) {
                 foreach (var d in detectedLoads) {
-                    DetectedLoads.Add(new DetectedLoad(d.Number, d.StartFrame, d.EndFrame));
+                    DetectedLoads.Add(new DetectedLoad(d.Number, d.StartFrame, d.EndFrame, d.MatchedReferences ?? ""));
                 }
             }
 

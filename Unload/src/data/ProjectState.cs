@@ -5,6 +5,7 @@ namespace unload {
         public int FrameIndex { get; set; }
         public int MinFrames { get; set; } = 1;
         public int MaxFrames { get; set; } = 0;
+        public string Label { get; set; } = "";
     }
 
     public class SavedProjectState {
@@ -28,5 +29,6 @@ namespace unload {
         public int Number { get; set; }
         public int StartFrame { get; set; }
         public int EndFrame { get; set; }
+        public string MatchedReferences { get; set; } = "";
     }
 }

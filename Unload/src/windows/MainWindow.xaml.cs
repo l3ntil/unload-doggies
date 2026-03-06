@@ -302,6 +302,27 @@ namespace unload {
             }
         }
 
+        private string GetPickedLoadPlaceholder() => $"#{selectedPickedLoad + 1}";
+
+        private void UpdatePickedLoadLabel() {
+            if (selectedPickedLoad < 0 || selectedPickedLoad >= pickedLoadingFrames.Count) {
+                txtPickedLabel.Text = "";
+                txtPickedLabel.IsEnabled = false;
+                txtPickedLabel.Foreground = (System.Windows.Media.Brush)FindResource("primaryLight");
+                return;
+            }
+
+            var label = pickedLoadingFrames[selectedPickedLoad].Label;
+            if (string.IsNullOrEmpty(label)) {
+                txtPickedLabel.Foreground = (System.Windows.Media.Brush)FindResource("secondaryLight");
+                txtPickedLabel.Text = GetPickedLoadPlaceholder();
+            } else {
+                txtPickedLabel.Foreground = (System.Windows.Media.Brush)FindResource("primaryLight");
+                txtPickedLabel.Text = label;
+            }
+            txtPickedLabel.IsEnabled = true;
+        }
+
         // Reads cropping slider values and returns them in a rectangle class
         private Rectangle GetSliderCropRect() {
             int top = (int)Math.Round(sliderCropTop.Value);
@@ -382,6 +403,7 @@ namespace unload {
                         FrameIndex = plf.FrameIndex,
                         MinFrames = plf.MinFrames,
                         MaxFrames = plf.MaxFrames,
+                        Label = plf.Label,
                     });
                 }
 
@@ -416,6 +438,7 @@ namespace unload {
                             Number = load.Number,
                             StartFrame = load.StartFrame,
                             EndFrame = load.EndFrame,
+                            MatchedReferences = load.MatchedReferences,
                         });
                     }
                 }
@@ -440,7 +463,7 @@ namespace unload {
             // Restore picked load frames (prefer new format, fall back to old)
             if (state.PickedLoadFrameSettings != null) {
                 foreach (var plf in state.PickedLoadFrameSettings) {
-                    pickedLoadingFrames.Add(new PickedLoadFrame(plf.FrameIndex, plf.MinFrames, plf.MaxFrames));
+                    pickedLoadingFrames.Add(new PickedLoadFrame(plf.FrameIndex, plf.MinFrames, plf.MaxFrames, plf.Label ?? ""));
                 }
             } else if (state.PickedLoadFrames != null) {
                 foreach (int frame in state.PickedLoadFrames) {
@@ -470,7 +493,7 @@ namespace unload {
             // Restore detected loads (if hashes weren't saved but loads were edited manually)
             if (state.DetectedLoads != null && state.DetectedLoads.Count > 0 && project.DetectedLoads.Count == 0) {
                 foreach (var d in state.DetectedLoads) {
-                    project.DetectedLoads.Add(new DetectedLoad(d.Number, d.StartFrame, d.EndFrame));
+                    project.DetectedLoads.Add(new DetectedLoad(d.Number, d.StartFrame, d.EndFrame, d.MatchedReferences ?? ""));
                 }
             }
 
@@ -492,6 +515,7 @@ namespace unload {
             UpdatePickedLoadPreview();
             UpdateLoadPickerState();
             UpdatePickedLoadMinMax();
+            UpdatePickedLoadLabel();
             UpdateDetectedLoads();
         }
 
@@ -536,6 +560,7 @@ namespace unload {
                     btnResetCrop.IsEnabled = false;
                     txtPickedMinFrames.IsEnabled = false;
                     txtPickedMaxFrames.IsEnabled = false;
+                    txtPickedLabel.IsEnabled = false;
                     txtTimeOutput.Text = "";
                     break;
 
@@ -684,6 +709,7 @@ namespace unload {
             UpdatePickedLoadPreview();
             UpdateLoadPickerState();
             UpdatePickedLoadMinMax();
+            UpdatePickedLoadLabel();
         }
 
         private void btnNextLoadFrame_Click(object sender, RoutedEventArgs e) {
@@ -691,6 +717,7 @@ namespace unload {
             UpdatePickedLoadPreview();
             UpdateLoadPickerState();
             UpdatePickedLoadMinMax();
+            UpdatePickedLoadLabel();
         }
 
         private void btnAddLoadFrame_Click(object sender, RoutedEventArgs e) {
@@ -702,6 +729,7 @@ namespace unload {
             UpdatePickedLoadPreview();
             UpdateLoadPickerState();
             UpdatePickedLoadMinMax();
+            UpdatePickedLoadLabel();
             SaveProjectState();
         }
 
@@ -711,6 +739,7 @@ namespace unload {
             UpdatePickedLoadPreview();
             UpdateLoadPickerState();
             UpdatePickedLoadMinMax();
+            UpdatePickedLoadLabel();
             SaveProjectState();
         }
 
@@ -783,6 +812,26 @@ namespace unload {
             else
                 txtPickedMaxFrames.Text = load.MaxFrames.ToString();
 
+            SaveProjectState();
+        }
+
+        private void txtPickedLabel_GotFocus(object sender, RoutedEventArgs e) {
+            if (selectedPickedLoad < 0 || selectedPickedLoad >= pickedLoadingFrames.Count) return;
+            var label = pickedLoadingFrames[selectedPickedLoad].Label;
+            txtPickedLabel.Text = string.IsNullOrEmpty(label) ? "" : label;
+            txtPickedLabel.Foreground = (System.Windows.Media.Brush)FindResource("primaryLight");
+        }
+
+        private void txtPickedLabel_LostFocus(object sender, RoutedEventArgs e) {
+            if (selectedPickedLoad < 0 || selectedPickedLoad >= pickedLoadingFrames.Count) return;
+            
+            // Don't save if text matches the placeholder
+            string text = txtPickedLabel.Text;
+            if (text == GetPickedLoadPlaceholder()) text = "";
+            
+            pickedLoadingFrames[selectedPickedLoad].Label = text;
+            
+            UpdatePickedLoadLabel();
             SaveProjectState();
         }
 
