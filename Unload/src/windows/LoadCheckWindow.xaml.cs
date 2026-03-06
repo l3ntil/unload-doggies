@@ -262,6 +262,35 @@ namespace unload {
             UpdateDetectedLoads();
         }
 
+        private void btnToggleRight_Click(object sender, RoutedEventArgs e) {
+            SetRightPanelCollapsed(gridRight.Visibility == Visibility.Visible);
+        }
+
+        private void SetRightPanelCollapsed(bool collapsed) {
+            if (collapsed) {
+                gridRight.Visibility = Visibility.Collapsed;
+                colRight.Width = GridLength.Auto;
+                colRight.MinWidth = 0;
+                splitterRight.Visibility = Visibility.Collapsed;
+                colSplitter.Width = new GridLength(0);
+                btnToggleRight.Content = "◄";
+                Grid.SetColumn(btnToggleRight, 0);
+                btnToggleRight.HorizontalAlignment = HorizontalAlignment.Right;
+                txtDetectedLoadsHeader.Margin = new Thickness(0);
+                return;
+            }
+
+            gridRight.Visibility = Visibility.Visible;
+            colRight.MinWidth = 200;
+            colRight.Width = new GridLength(300);
+            splitterRight.Visibility = Visibility.Visible;
+            colSplitter.Width = GridLength.Auto;
+            btnToggleRight.Content = "►";
+            Grid.SetColumn(btnToggleRight, 2);
+            btnToggleRight.HorizontalAlignment = HorizontalAlignment.Left;
+            txtDetectedLoadsHeader.Margin = new Thickness(14, 0, 0, 0);
+        }
+
         private void btnMainWindow_Click(object sender, RoutedEventArgs e) {
             returningToMainWindow = true;
             SaveSettings();

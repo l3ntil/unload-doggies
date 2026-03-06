@@ -151,7 +151,7 @@ namespace unload {
                 TryAddLoad(UsedEndFrame - 1);
             }
 
-            // Bridge gap post-processing: merge loads separated by <= bridgeGapFrames
+            // Merge loads that are separated by the gap tolerance or fewer frames
             if (bridgeGapFrames > 0) {
                 bool merged = true;
                 while (merged) {
@@ -224,11 +224,11 @@ namespace unload {
             List<string> lines = new()
             {
                 "Loading Screens",
-                "#,First,Last,Total,Label"
+                "#,First,Last,Total,Match,Label"
             };
 
             foreach (DetectedLoad load in DetectedLoads) {
-                lines.Add($"{load.Number},{load.StartFrame},{load.EndFrame},{load.EndFrame - load.StartFrame + 1},\"{load.MatchedReferences}\"");
+                lines.Add($"{load.Number},{load.StartFrame},{load.EndFrame},{load.EndFrame - load.StartFrame + 1},\"{load.MatchedReferences}\",\"{load.Label}\"");
             }
 
             lines.Add("");
@@ -288,7 +288,9 @@ namespace unload {
             DetectedLoads = new List<DetectedLoad>();
             if (detectedLoads != null) {
                 foreach (var d in detectedLoads) {
-                    DetectedLoads.Add(new DetectedLoad(d.Number, d.StartFrame, d.EndFrame, d.MatchedReferences ?? ""));
+                    var load = new DetectedLoad(d.Number, d.StartFrame, d.EndFrame, d.MatchedReferences ?? "");
+                    load.Label = d.Label ?? "";
+                    DetectedLoads.Add(load);
                 }
             }
 

@@ -30,5 +30,6 @@ namespace unload {
         public int StartFrame { get; set; }
         public int EndFrame { get; set; }
         public string MatchedReferences { get; set; } = "";
+        public string Label { get; set; } = "";
     }
 }

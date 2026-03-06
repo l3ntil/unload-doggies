@@ -434,6 +434,7 @@ namespace unload {
                             StartFrame = load.StartFrame,
                             EndFrame = load.EndFrame,
                             MatchedReferences = load.MatchedReferences,
+                            Label = load.Label,
                         });
                     }
                 }
@@ -693,17 +694,18 @@ namespace unload {
                 Grid.SetColumn(btnToggleLeft, 2);
                 btnToggleLeft.HorizontalAlignment = HorizontalAlignment.Left;
                 txtVideoHeader.Margin = new Thickness(14, 0, 0, 0);
-            } else {
-                gridLeft.Visibility = Visibility.Visible;
-                colLeft.MinWidth = 200;
-                colLeft.Width = new GridLength(300);
-                splitterLeft.Visibility = Visibility.Visible;
-                colLeftSplitter.Width = GridLength.Auto;
-                btnToggleLeft.Content = "◄";
-                Grid.SetColumn(btnToggleLeft, 0);
-                btnToggleLeft.HorizontalAlignment = HorizontalAlignment.Right;
-                txtVideoHeader.Margin = new Thickness(0);
+                return;
             }
+
+            gridLeft.Visibility = Visibility.Visible;
+            colLeft.MinWidth = 200;
+            colLeft.Width = new GridLength(300);
+            splitterLeft.Visibility = Visibility.Visible;
+            colLeftSplitter.Width = GridLength.Auto;
+            btnToggleLeft.Content = "◄";
+            Grid.SetColumn(btnToggleLeft, 0);
+            btnToggleLeft.HorizontalAlignment = HorizontalAlignment.Right;
+            txtVideoHeader.Margin = new Thickness(0);
         }
 
         private void SetRightPanelCollapsed(bool collapsed) {
@@ -717,17 +719,18 @@ namespace unload {
                 Grid.SetColumn(btnToggleRight, 2);
                 btnToggleRight.HorizontalAlignment = HorizontalAlignment.Right;
                 txtDetectedLoadsHeader.Margin = new Thickness(0);
-            } else {
-                gridRight.Visibility = Visibility.Visible;
-                colRight.MinWidth = 200;
-                colRight.Width = new GridLength(300);
-                splitterRight.Visibility = Visibility.Visible;
-                colRightSplitter.Width = GridLength.Auto;
-                btnToggleRight.Content = "►";
-                Grid.SetColumn(btnToggleRight, 4);
-                btnToggleRight.HorizontalAlignment = HorizontalAlignment.Left;
-                txtDetectedLoadsHeader.Margin = new Thickness(14, 0, 0, 0);
+                return;
             }
+
+            gridRight.Visibility = Visibility.Visible;
+            colRight.MinWidth = 200;
+            colRight.Width = new GridLength(300);
+            splitterRight.Visibility = Visibility.Visible;
+            colRightSplitter.Width = GridLength.Auto;
+            btnToggleRight.Content = "►";
+            Grid.SetColumn(btnToggleRight, 4);
+            btnToggleRight.HorizontalAlignment = HorizontalAlignment.Left;
+            txtDetectedLoadsHeader.Margin = new Thickness(14, 0, 0, 0);
         }
 
         private void btnZoomIn_Click(object sender, RoutedEventArgs e) => UpdateZoom(zoomScale * 1.25);
