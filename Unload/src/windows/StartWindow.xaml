@@ -37,13 +37,13 @@
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0" HorizontalAlignment="Right">           
                 <Hyperlink NavigateUri="https://github.com/milankarman/Unload" RequestNavigate="Hyperlink_RequestNavigate">
-                    GitHub
+                    GitHub (upstream)
                 </Hyperlink>
             </TextBlock>
             <Image Grid.Column="1" Source="../../icon/icon.png" Height="64" Margin="10,10,10,10"/>
             <TextBlock Grid.Column="2" HorizontalAlignment="Left">           
                 <Hyperlink NavigateUri="https://github.com/milankarman/Unload#usage" RequestNavigate="Hyperlink_RequestNavigate">
-                    Usage
+                    Usage (upstream)
                 </Hyperlink>
             </TextBlock>
         </Grid>
