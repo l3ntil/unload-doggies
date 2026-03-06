@@ -3,7 +3,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -33,7 +32,7 @@ namespace unload {
         public StartWindow() {
             InitializeComponent();
 
-            Title += $" - {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion}";
+            Title += $" - {AppVersion.TitleVersion}";
 
             try {
                 VideoProcessor.SetFFMpegPath();

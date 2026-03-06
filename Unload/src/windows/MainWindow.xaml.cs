@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -55,7 +53,7 @@ namespace unload {
             project = _project;
 
             InitializeComponent();
-            Title += $" - {FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).ProductVersion} - {project.videoName}";
+            Title += $" - {AppVersion.TitleVersion} - {project.videoName} ({project.projectDirectory})";
 
             stepSize = Settings.Default.FastForwardStepSize;
             snapToDetectedLoads = Settings.Default.SnapToDetectedLoads;
