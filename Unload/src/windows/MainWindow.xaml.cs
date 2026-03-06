@@ -40,13 +40,13 @@ namespace unload {
         private Point loadCropStartPoint;
         private Rect loadCropDrawing;
 
-        private readonly int stepSize = 250;
-        private readonly bool snapToDetectedLoads = true;
-        private readonly bool scrollToCurrentLoad = true;
+        internal int stepSize = 250;
+        internal bool snapToDetectedLoads = true;
+        internal bool scrollToCurrentLoad = true;
         private readonly double minSimilarity = 0.95;
         private readonly int minFrames = 1;
         private readonly int bridgeGapFrames = 0;
-        private bool saveLoadDetectionSettings = false;
+        internal bool saveLoadDetectionSettings = false;
         private readonly HashSet<string> shownFrameWarnings = new();
         private int highlightedLoadIndex = -1;
         private double zoomScale = 1.0;
@@ -68,10 +68,6 @@ namespace unload {
                 bridgeGapFrames = Settings.Default.BridgeGapFrames;
             }
 
-            txtStepSize.Text = stepSize.ToString();
-            cbxSnapLoads.IsChecked = snapToDetectedLoads;
-            cbxScrollToCurrentLoad.IsChecked = scrollToCurrentLoad;
-            cbxSaveLoadDetectionSettings.IsChecked = saveLoadDetectionSettings;
             txtMinSimilarity.Text = minSimilarity.ToString();
             txtMinFrames.Text = minFrames.ToString();
             txtBridgeGapFrames.Text = bridgeGapFrames.ToString();
@@ -162,7 +158,7 @@ namespace unload {
             }
 
             bool shouldScroll = currentLoadIndex >= 0 && currentLoadIndex != highlightedLoadIndex
-                && cbxScrollToCurrentLoad.IsChecked == true;
+                && scrollToCurrentLoad;
             highlightedLoadIndex = currentLoadIndex;
 
             if (!shouldScroll) return currentLoadIndex >= 0;
@@ -343,7 +339,7 @@ namespace unload {
         private void SetTimelineTicks() {
             sliderTimeline.Ticks.Clear();
 
-            if (cbxSnapLoads.IsChecked == true) {
+            if (snapToDetectedLoads) {
                 foreach (int tick in sliderTicks) {
                     sliderTimeline.Ticks.Add(tick);
                 }
@@ -364,11 +360,7 @@ namespace unload {
             => Graceful.TryGetInt(textBox, fieldName, out value, 1, project.totalFrames, showMessage);
 
         private int GetStepSizeFrames() {
-            if (!Graceful.TryGetInt(txtStepSize, "step size", out int milliseconds, 1, null, false)) {
-                return 1;
-            }
-
-            double frames = project.fps / (1000d / milliseconds);
+            double frames = project.fps / (1000d / stepSize);
             return Math.Max(1, (int)Math.Round(frames));
         }
 
@@ -526,7 +518,6 @@ namespace unload {
             txtVideoFrame.PreviewTextInput += TextBoxValidator.ForceInteger;
             txtStartFrame.PreviewTextInput += TextBoxValidator.ForceInteger;
             txtEndFrame.PreviewTextInput += TextBoxValidator.ForceInteger;
-            txtStepSize.PreviewTextInput += TextBoxValidator.ForceInteger;
 
             txtPickedMinFrames.PreviewTextInput += TextBoxValidator.ForceInteger;
             txtPickedMaxFrames.PreviewTextInput += TextBoxValidator.ForceInteger;
@@ -695,13 +686,19 @@ namespace unload {
             if (collapsed) {
                 gridLeft.Visibility = Visibility.Collapsed;
                 colLeft.Width = GridLength.Auto;
+                colLeft.MinWidth = 0;
+                splitterLeft.Visibility = Visibility.Collapsed;
+                colLeftSplitter.Width = new GridLength(0);
                 btnToggleLeft.Content = "►";
-                Grid.SetColumn(btnToggleLeft, 1);
+                Grid.SetColumn(btnToggleLeft, 2);
                 btnToggleLeft.HorizontalAlignment = HorizontalAlignment.Left;
                 txtVideoHeader.Margin = new Thickness(14, 0, 0, 0);
             } else {
                 gridLeft.Visibility = Visibility.Visible;
+                colLeft.MinWidth = 200;
                 colLeft.Width = new GridLength(300);
+                splitterLeft.Visibility = Visibility.Visible;
+                colLeftSplitter.Width = GridLength.Auto;
                 btnToggleLeft.Content = "◄";
                 Grid.SetColumn(btnToggleLeft, 0);
                 btnToggleLeft.HorizontalAlignment = HorizontalAlignment.Right;
@@ -713,15 +710,23 @@ namespace unload {
             if (collapsed) {
                 gridRight.Visibility = Visibility.Collapsed;
                 colRight.Width = GridLength.Auto;
+                colRight.MinWidth = 0;
+                splitterRight.Visibility = Visibility.Collapsed;
+                colRightSplitter.Width = new GridLength(0);
                 btnToggleRight.Content = "◄";
-                Grid.SetColumn(btnToggleRight, 1);
+                Grid.SetColumn(btnToggleRight, 2);
                 btnToggleRight.HorizontalAlignment = HorizontalAlignment.Right;
+                txtDetectedLoadsHeader.Margin = new Thickness(0);
             } else {
                 gridRight.Visibility = Visibility.Visible;
+                colRight.MinWidth = 200;
                 colRight.Width = new GridLength(300);
+                splitterRight.Visibility = Visibility.Visible;
+                colRightSplitter.Width = GridLength.Auto;
                 btnToggleRight.Content = "►";
-                Grid.SetColumn(btnToggleRight, 2);
+                Grid.SetColumn(btnToggleRight, 4);
                 btnToggleRight.HorizontalAlignment = HorizontalAlignment.Left;
+                txtDetectedLoadsHeader.Margin = new Thickness(14, 0, 0, 0);
             }
         }
 
@@ -1012,7 +1017,14 @@ namespace unload {
         }
 
         // Settings
-        private void cbxSnapLoads_CheckedChanged(object sender, RoutedEventArgs e) => SetTimelineTicks();
+        internal void ApplySettingsChanged() {
+            SetTimelineTicks();
+        }
+
+        private void menuSettings_Click(object sender, RoutedEventArgs e) {
+            var settingsWindow = new SettingsWindow(this);
+            settingsWindow.ShowDialog();
+        }
 
         private void btnSaveState_Click(object sender, RoutedEventArgs e) {
             SaveProjectState();
@@ -1142,18 +1154,11 @@ namespace unload {
                 return;
             }
 
-            Settings.Default.SnapToDetectedLoads = cbxSnapLoads.IsChecked ?? true;
-            Settings.Default.ScrollToCurrentLoad = cbxScrollToCurrentLoad.IsChecked ?? true;
+            Settings.Default.SnapToDetectedLoads = snapToDetectedLoads;
+            Settings.Default.ScrollToCurrentLoad = scrollToCurrentLoad;
             Settings.Default.LeftPanelCollapsed = gridLeft.Visibility == Visibility.Collapsed;
             Settings.Default.RightPanelCollapsed = gridRight.Visibility == Visibility.Collapsed;
-            if (!Graceful.TryGetInt(txtStepSize, "fast forward step size", out int fastForwardStepSize, 1)) {
-                e.Cancel = true;
-                return;
-            }
-
-            Settings.Default.FastForwardStepSize = fastForwardStepSize;
-
-            saveLoadDetectionSettings = cbxSaveLoadDetectionSettings.IsChecked ?? false;
+            Settings.Default.FastForwardStepSize = stepSize;
             Settings.Default.SaveLoadDetectionSettings = saveLoadDetectionSettings;
 
             if (saveLoadDetectionSettings) {

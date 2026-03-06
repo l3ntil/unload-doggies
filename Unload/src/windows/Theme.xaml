@@ -418,6 +418,25 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <Style TargetType="Menu">
+        <Setter Property="Background" Value="#1a1a1a" />
+        <Setter Property="Foreground" Value="{StaticResource primaryLight}" />
+    </Style>
+    <Style TargetType="MenuItem">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource primaryLight}" />
+        <Setter Property="Padding" Value="6,4" />
+        <Style.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter Property="Background" Value="{StaticResource highlight}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="{x:Type Separator}">
+        <Setter Property="Background" Value="{StaticResource borderDarkPrimary}" />
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Margin" Value="0,2" />
+    </Style>
     <Style TargetType="ListBox">
         <Setter Property="Template">
             <Setter.Value>

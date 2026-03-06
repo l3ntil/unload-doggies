@@ -21,7 +21,7 @@
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="30" />
-                        <ColumnDefinition Width="auto" MinWidth="20" MaxWidth="60" SharedSizeGroup="MatchedRef" />
+                        <ColumnDefinition Width="1*" />
                         <ColumnDefinition Width="1*" />
                         <ColumnDefinition Width="1*" />
                         <ColumnDefinition Width="40" />
@@ -33,7 +33,7 @@
                     <TextBox Grid.Column="1" Text="{Binding Path=MatchedReferences, Mode=OneWay}" VerticalAlignment="Center"
                              Margin="0,0,10,0" FontStyle="Italic" Foreground="{DynamicResource secondaryLight}"
                              IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
-                             MaxWidth="50" HorizontalAlignment="Left"
+                             HorizontalAlignment="Left"
                              ToolTip="{Binding Path=MatchedReferences}" />
                     <Grid Grid.Column="2">
                         <Grid.ColumnDefinitions>
@@ -58,27 +58,45 @@
             </Border>
         </DataTemplate>
     </Window.Resources>
+    <DockPanel>
+    <Menu DockPanel.Dock="Top" Background="#1a1a1a" BorderBrush="{StaticResource borderDarkPrimary}" BorderThickness="0,0,0,1" Padding="4,2">
+        <MenuItem Header="_File">
+            <MenuItem Header="_Save Project" Click="btnSaveState_Click" />
+            <MenuItem Header="_Reload Project" Click="btnLoadState_Click" />
+            <Separator />
+            <MenuItem Header="_Close and Return to Start Window" Click="btnStartWindow_Click" />
+        </MenuItem>
+        <MenuItem Header="_Settings" Click="menuSettings_Click" />
+    </Menu>
     <Grid x:Name="gridContainer" Margin="10,10,10,10">
         <Grid.RowDefinitions>
             <RowDefinition />
             <RowDefinition Height="auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="colLeft" Width="300" />
+            <ColumnDefinition x:Name="colLeft" Width="300" MinWidth="200" MaxWidth="500" />
+            <ColumnDefinition x:Name="colLeftSplitter" Width="Auto" />
             <ColumnDefinition />
-            <ColumnDefinition x:Name="colRight" Width="300" />
+            <ColumnDefinition x:Name="colRightSplitter" Width="Auto" />
+            <ColumnDefinition x:Name="colRight" Width="300" MinWidth="200" MaxWidth="500" />
         </Grid.ColumnDefinitions>
         <Button x:Name="btnToggleLeft" Grid.Column="0" Grid.Row="0" Content="◄"
                 Width="20" Height="20" Padding="0" FontFamily="Arial" FontSize="10"
                 HorizontalAlignment="Right" VerticalAlignment="Top"
-                Margin="0,1,1,0" Panel.ZIndex="1"
+                Margin="0,2,11,0" Panel.ZIndex="1"
                 Click="btnToggleLeft_Click" />
-        <Button x:Name="btnToggleRight" Grid.Column="2" Grid.Row="0" Content="►"
+        <Button x:Name="btnToggleRight" Grid.Column="4" Grid.Row="0" Content="►"
                 Width="20" Height="20" Padding="0" FontFamily="Arial" FontSize="10"
                 HorizontalAlignment="Left" VerticalAlignment="Top"
-                Margin="1,1,0,0" Panel.ZIndex="1"
+                Margin="11,2,0,0" Panel.ZIndex="1"
                 Click="btnToggleRight_Click" />
-        <Grid x:Name="gridCenter" Grid.Column="1">
+        <GridSplitter x:Name="splitterLeft" Grid.Column="1" Grid.Row="0"
+                      Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="Transparent" />
+        <GridSplitter x:Name="splitterRight" Grid.Column="3" Grid.Row="0"
+                      Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="Transparent" />
+        <Grid x:Name="gridCenter" Grid.Column="2">
             <Grid.RowDefinitions>
                 <RowDefinition />
                 <RowDefinition Height="auto" />
@@ -183,7 +201,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
-            <GroupBox Grid.Row="1" x:Name="groupPickLoad" Header="Pick Load" Margin="0,0,0,0" VerticalAlignment="Top">
+            <GroupBox Grid.Row="1" x:Name="groupPickLoad" Header="Pick Loads" Margin="0,0,0,0" VerticalAlignment="Top">
                 <Grid x:Name="gridPickLoad" Margin="5,5,5,5">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="152" />
@@ -266,7 +284,43 @@
                             Margin="5,5,0,0" Content="Check Similarity" Click="btnCheckSimilarity_Click" />
                 </Grid>
             </GroupBox>
-            <GroupBox Grid.Row="2" x:Name="groupFrameCount" Header="Frame Count" Margin="0,10,0,0">
+            <GroupBox Grid.Row="2" x:Name="groupLoadDetection" Header="Load Detection" Margin="0,10,0,0">
+                <Grid Margin="5,5,5,5">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="auto" />
+                        <RowDefinition Height="auto" />
+                        <RowDefinition Height="auto" />
+                        <RowDefinition Height="auto" />
+                        <RowDefinition Height="auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="1*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Row="0" Grid.Column="0" x:Name="btnPrepareFrames" Margin="0,0,5,10"
+                            Content="Prepare Frames" Click="btnPrepareFrames_Click" />
+                    <Button Grid.Row="0" Grid.Column="1" x:Name="btnResetFrames" Margin="5,0,0,10"
+                            Content="Reset Frames" Click="btnResetFrames_Click" />
+                    <Label Grid.Row="1" Grid.Column="0" Margin="0,0,5,5" Content="Minimum Similarity:" />
+                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="txtMinSimilarity" Margin="5,0,0,5"
+                             TextWrapping="Wrap" Text="1" HorizontalContentAlignment="Right" />
+                    <Label Grid.Row="2" Grid.Column="0" Margin="0,0,5,5" Content="Minimum Frames:" />
+                    <TextBox Grid.Row="2" Grid.Column="1" x:Name="txtMinFrames" Margin="5,0,0,5" TextWrapping="Wrap"
+                             Text="1" HorizontalContentAlignment="Right" />
+                    <Label Grid.Row="3" Grid.Column="0" Margin="0,0,5,5" Content="Gap Tolerance (Frames):" />
+                    <TextBox Grid.Row="3" Grid.Column="1" x:Name="txtBridgeGapFrames" Margin="5,0,0,10"
+                             TextWrapping="Wrap" Text="0" HorizontalContentAlignment="Right" />
+                    <Button Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" x:Name="btnDetectLoadFrames"
+                            Content="Detect Load Frames" Click="btnDetectLoadFrames_Click" />
+                </Grid>
+            </GroupBox>
+        </Grid>
+        <Grid x:Name="gridRight" Grid.Column="4" Margin="10,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition Height="auto" />
+            </Grid.RowDefinitions>
+            <GroupBox Grid.Row="1" x:Name="groupFrameCount" Header="Frame Count" Margin="0,10,0,0">
                 <Grid Margin="5,5,5,5">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="auto" />
@@ -299,45 +353,11 @@
                             Content="Export Times" Click="btnExportTimes_Click" />
                 </Grid>
             </GroupBox>
-        </Grid>
-        <Grid x:Name="gridRight" Grid.Column="2" Margin="10,0,0,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="auto" />
-                <RowDefinition />
-                <RowDefinition Height="auto" />
-            </Grid.RowDefinitions>
-            <GroupBox Grid.Row="0" x:Name="groupLoadDetection" Header="Load Detection">
+            <GroupBox Grid.Row="0" x:Name="groupDetectedLoads">
+                <GroupBox.Header>
+                    <TextBlock x:Name="txtDetectedLoadsHeader" Text="Detected Loads" Margin="14,0,0,0" />
+                </GroupBox.Header>
                 <Grid Margin="5,5,5,5">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1*" />
-                        <ColumnDefinition Width="1*" />
-                    </Grid.ColumnDefinitions>
-                    <Button Grid.Row="0" Grid.Column="0" x:Name="btnPrepareFrames" Margin="0,0,5,10"
-                            Content="Prepare Frames" Click="btnPrepareFrames_Click" />
-                    <Button Grid.Row="0" Grid.Column="1" x:Name="btnResetFrames" Margin="5,0,0,10"
-                            Content="Reset Frames" Click="btnResetFrames_Click" />
-                    <Label Grid.Row="1" Grid.Column="0" Margin="0,0,5,5" Content="Minimum Similarity:" />
-                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="txtMinSimilarity" Margin="5,0,0,5"
-                             TextWrapping="Wrap" Text="1" HorizontalContentAlignment="Right" />
-                    <Label Grid.Row="2" Grid.Column="0" Margin="0,0,5,5" Content="Minimum Frames:" />
-                    <TextBox Grid.Row="2" Grid.Column="1" x:Name="txtMinFrames" Margin="5,0,0,5" TextWrapping="Wrap"
-                             Text="1" HorizontalContentAlignment="Right" />
-                    <Label Grid.Row="3" Grid.Column="0" Margin="0,0,5,5" Content="Gap Tolerance (Frames):" />
-                    <TextBox Grid.Row="3" Grid.Column="1" x:Name="txtBridgeGapFrames" Margin="5,0,0,10"
-                             TextWrapping="Wrap" Text="0" HorizontalContentAlignment="Right" />
-                    <Button Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" x:Name="btnDetectLoadFrames"
-                            Content="Detect Load Frames" Click="btnDetectLoadFrames_Click" />
-                </Grid>
-            </GroupBox>
-            <GroupBox Grid.Row="1" x:Name="groupDetectedLoads" Header="Detected Loads" Margin="0,10,0,0">
-                <Grid Margin="5,5,5,5" Grid.IsSharedSizeScope="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="auto" />
                         <RowDefinition Height="1*" />
@@ -346,15 +366,15 @@
                     <Grid Grid.Row="0" HorizontalAlignment="Stretch" Margin="0,0,0,5">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="30" />
-                            <ColumnDefinition Width="auto" MinWidth="20" MaxWidth="60" SharedSizeGroup="MatchedRef" />
+                            <ColumnDefinition Width="1*" />
                             <ColumnDefinition Width="1*" />
                             <ColumnDefinition Width="1*" />
                             <ColumnDefinition Width="30" />
                         </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Content="#" HorizontalContentAlignment="Center" />
-                        <Label Grid.Column="1" Content="Match" HorizontalContentAlignment="Center" />
-                        <Label Grid.Column="2" Content="Start" HorizontalContentAlignment="Center" />
-                        <Label Grid.Column="3" Content="End" HorizontalContentAlignment="Center" />
+                        <Label Grid.Column="0" Content="#" HorizontalContentAlignment="Left" />
+                        <Label Grid.Column="1" Content="Match" HorizontalContentAlignment="Left" />
+                        <Label Grid.Column="2" Content="Start" HorizontalContentAlignment="Left" />
+                        <Label Grid.Column="3" Content="End" HorizontalContentAlignment="Left" />
                         <Button Grid.Column="4" Content="+" x:Name="btnAddLoad" Height="20" Click="btnDLoadAdd_Click" />
                     </Grid>
                     <ScrollViewer Grid.Row="1" x:Name="loadsScrollViewer" VerticalScrollBarVisibility="Hidden" Margin="0,0,0,10">
@@ -365,56 +385,15 @@
                             Click="btnLoadCheckWindow_Click" />
                 </Grid>
             </GroupBox>
-            <GroupBox Grid.Row="2" x:Name="groupSettings" Margin="0,10,0,0" Header="Settings">
-                <Grid Margin="5,5,5,5">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                        <RowDefinition Height="auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="3*" />
-                        <ColumnDefinition Width="1*" />
-                    </Grid.ColumnDefinitions>
-                    <Label Grid.Row="1" Grid.Column="0" Margin="0,0,0,5" Content="Fast forward step size (ms):" />
-                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="txtStepSize" Margin="0,0,0,5" Text="250"
-                             HorizontalContentAlignment="Right" />
-                    <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxSnapLoads" Margin="0,0,0,5"
-                              Content="Snap to detected loads" HorizontalAlignment="Left"
-                              VerticalContentAlignment="Center" Checked="cbxSnapLoads_CheckedChanged"
-                              Unchecked="cbxSnapLoads_CheckedChanged" IsChecked="True" />
-                    <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxScrollToCurrentLoad"
-                              Margin="0,0,0,5" Content="Scroll to current load" HorizontalAlignment="Left"
-                              VerticalContentAlignment="Center" IsChecked="True" />
-                    <CheckBox Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxSaveLoadDetectionSettings"
-                              Margin="0,0,0,10" Content="Save load detection settings" HorizontalAlignment="Left"
-                              VerticalContentAlignment="Center" IsChecked="False" />
-                    <Grid Grid.Row="5" Grid.ColumnSpan="2" Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1*" />
-                            <ColumnDefinition Width="1*" />
-                        </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="Save Project" x:Name="btnSaveState" Margin="0,0,5,0"
-                                Click="btnSaveState_Click" />
-                        <Button Grid.Column="1" Content="Reload Project" x:Name="btnLoadState" Margin="5,0,0,0"
-                                Click="btnLoadState_Click" />
-                    </Grid>
-                    <Button Grid.Row="6" Grid.ColumnSpan="2" Content="Close and Return to Start Window"
-                            x:Name="btnStartWindow" Click="btnStartWindow_Click" />
-                </Grid>
-            </GroupBox>
         </Grid>
-        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,6,0,0" FontSize="11"
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="5" Margin="0,6,0,0" FontSize="11"
                    Foreground="{DynamicResource secondaryLight}">
             <Run Text="Frame Step:" FontWeight="Bold" /> Left/Right
             <Run Text="  " />
             <Run Text="Timeline Zoom:" FontWeight="Bold" /> +/-
             <Run Text="  " />
-            <Run Text="Toggle Panels:" FontWeight="Bold" /> [/]
+            <Run Text="Toggle Panels:" FontWeight="Bold" /> [ ]
         </TextBlock>
     </Grid>
+    </DockPanel>
 </Window>
