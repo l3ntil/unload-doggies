@@ -388,6 +388,11 @@ namespace unload {
         private bool HasCropping() => sliderCropTop.Value > 0 || sliderCropBottom.Value > 0 ||
                 sliderCropLeft.Value > 0 || sliderCropRight.Value > 0;
 
+        private void SaveProjectStateAndNotify() {
+            SaveProjectState();
+            MessageBox.Show("Project saved.", "Info", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         private void SaveProjectState() {
             try {
                 var pickedFrameSettings = new List<PickedLoadFrameData>();
@@ -650,6 +655,12 @@ namespace unload {
         }
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e) {
+            if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) {
+                SaveProjectStateAndNotify();
+                e.Handled = true;
+                return;
+            }
+
             if (Keyboard.FocusedElement is TextBox) return;
 
             if (e.Key == Key.Left) {
@@ -1030,8 +1041,7 @@ namespace unload {
         }
 
         private void btnSaveState_Click(object sender, RoutedEventArgs e) {
-            SaveProjectState();
-            MessageBox.Show("Project state saved.", "Info", MessageBoxButton.OK, MessageBoxImage.Information);
+            SaveProjectStateAndNotify();
         }
 
         private void btnLoadState_Click(object sender, RoutedEventArgs e) {

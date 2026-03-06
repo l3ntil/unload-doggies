@@ -28,13 +28,13 @@
                     <TextBox Grid.Column="1" Text="{Binding Path=Label, UpdateSourceTrigger=PropertyChanged}"
                              VerticalAlignment="Center" Margin="0,0,5,0"
                              Tag="{Binding Path=NumberPlaceholder}" Style="{StaticResource PlaceholderTextBox}" />
-                    <TextBox Grid.Column="2" Text="{Binding Path=MatchedReferences, Mode=OneWay}" VerticalAlignment="Center"
+                    <TextBlock Grid.Column="2" Text="{Binding Path=StartFrame}" Margin="0,0,0,0"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Path=EndFrame}" Margin="5,0,0,0"/>
+                    <TextBox Grid.Column="4" Text="{Binding Path=MatchedReferences, Mode=OneWay}" VerticalAlignment="Center"
                              Margin="0,0,10,0" FontStyle="Italic" Foreground="{DynamicResource secondaryLight}"
                              IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
                              HorizontalAlignment="Left"
                              ToolTip="{Binding Path=MatchedReferences}"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Path=StartFrame}" Margin="0,0,0,0"/>
-                    <TextBlock Grid.Column="4" Text="{Binding Path=EndFrame}" Margin="5,0,0,0"/>
                     <Button Grid.Column="5" Content="-" Width="30" Margin="10,0,0,0" Click="btnDLoadDelete_Click"/>
                 </Grid>
             </Border>
@@ -165,9 +165,9 @@
                             </Grid.ColumnDefinitions>
                             <Label Grid.Column="0" Content="#" Width="40" Margin="0,0,10,0" HorizontalContentAlignment="Left"/>
                             <Label Grid.Column="1" Content="Label" HorizontalContentAlignment="Left"/>
-                            <Label Grid.Column="2" Content="Match" HorizontalContentAlignment="Left"/>
-                            <Label Grid.Column="3" Content="Start" HorizontalContentAlignment="Left"/>
-                            <Label Grid.Column="4" Content="End" HorizontalContentAlignment="Left"/>
+                            <Label Grid.Column="2" Content="Start" HorizontalContentAlignment="Left"/>
+                            <Label Grid.Column="3" Content="End" HorizontalContentAlignment="Left"/>
+                            <Label Grid.Column="4" Content="Ref(s)" HorizontalContentAlignment="Left"/>
                             <Button Grid.Column="5" Content="+" x:Name="btnDLoadAdd" Height="20" Click="btnDLoadAdd_Click" />
                         </Grid>
                         <ItemsControl x:Name="lbxLoads" Margin="5,5,5,5"  HorizontalAlignment="Stretch" ItemTemplate="{StaticResource DetectedLoadTemplate}"/>
