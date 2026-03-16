@@ -278,7 +278,17 @@ namespace unload {
             UpdateLoadBars();
         }
 
-        private void timelineScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateLoadBars();
+        private void timelineScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e) {
+            UpdateLoadBars();
+            timelineScrollBar.Maximum = timelineScrollViewer.ScrollableWidth;
+            timelineScrollBar.ViewportSize = timelineScrollViewer.ViewportWidth;
+            timelineScrollBar.Value = timelineScrollViewer.HorizontalOffset;
+            timelineScrollBar.Visibility = timelineScrollViewer.ScrollableWidth > 0
+                ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        private void timelineScrollBar_Scroll(object sender, System.Windows.Controls.Primitives.ScrollEventArgs e) =>
+            timelineScrollViewer.ScrollToHorizontalOffset(e.NewValue);
 
         private void timelineScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e) {
             double mouseXInViewport = e.GetPosition(timelineScrollViewer).X;
@@ -296,27 +306,17 @@ namespace unload {
 
             if (project.DetectedLoads.Count == 0 || project.totalFrames <= 0) return;
 
-            double canvasWidth = canvasLoadBars.ActualWidth;
-            if (canvasWidth <= 0) return;
-
             double contentWidth = gridTimeline.Width > 0 ? gridTimeline.Width : gridTimeline.ActualWidth;
             if (contentWidth <= 0) return;
 
-            double scrollOffset = timelineScrollViewer.HorizontalOffset;
-            double viewportWidth = timelineScrollViewer.ViewportWidth;
+            double trackLength = contentWidth - 20;
+            if (trackLength <= 0) return;
 
             for (int i = 0; i < project.DetectedLoads.Count; i++) {
                 DetectedLoad load = project.DetectedLoads[i];
 
-                double loadLeft = (double)load.StartFrame / project.totalFrames * contentWidth;
-                double loadRight = (double)load.EndFrame / project.totalFrames * contentWidth;
-
-                if (loadRight < scrollOffset || loadLeft > scrollOffset + viewportWidth) continue;
-
-                double left = (loadLeft - scrollOffset) / viewportWidth * canvasWidth;
-                double right = (loadRight - scrollOffset) / viewportWidth * canvasWidth;
-                left = Math.Max(left, 0);
-                right = Math.Min(right, canvasWidth);
+                double left = 10 + (double)load.StartFrame / project.totalFrames * trackLength;
+                double right = 10 + (double)load.EndFrame / project.totalFrames * trackLength;
                 double width = Math.Max(right - left, 2);
 
                 var bar = new Rectangle {
@@ -326,7 +326,6 @@ namespace unload {
                 };
 
                 Canvas.SetLeft(bar, left);
-                Canvas.SetTop(bar, 0);
                 canvasLoadBars.Children.Add(bar);
             }
         }
@@ -343,6 +342,20 @@ namespace unload {
 
             DetectedLoad load = project.DetectedLoads[loadIndex];
             sliderTimeline.Value = load.StartFrame;
+            ScrollTimelineToThumb();
+        }
+
+        private void ScrollTimelineToThumb() {
+            if (zoomScale <= 1.0) return;
+
+            double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
+                              (sliderTimeline.Maximum - sliderTimeline.Minimum);
+            double thumbX = fraction * gridTimeline.ActualWidth;
+
+            double offset = Math.Clamp(thumbX - timelineScrollViewer.ViewportWidth / 2,
+                0, timelineScrollViewer.ScrollableWidth);
+
+            timelineScrollViewer.ScrollToHorizontalOffset(offset);
         }
 
         private void sliderTimeline_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) {

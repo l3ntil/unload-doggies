@@ -121,29 +121,19 @@ namespace unload {
             if (project.DetectedLoads.Count == 0 || project.totalFrames <= 0)
                 return;
 
-            double canvasWidth = canvasLoadOverlay.ActualWidth;
-            if (canvasWidth <= 0) return;
-
             double contentWidth = gridTimeline.Width > 0 ? gridTimeline.Width : gridTimeline.ActualWidth;
             if (contentWidth <= 0) return;
-
-            double scrollOffset = timelineScrollViewer.HorizontalOffset;
-            double viewportWidth = timelineScrollViewer.ViewportWidth;
 
             var brush = new System.Windows.Media.SolidColorBrush(
                 (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E8A317")
             );
 
+            double trackLength = contentWidth - 20;
+            if (trackLength <= 0) return;
+
             foreach (var load in project.DetectedLoads) {
-                double loadLeft = (double)load.StartFrame / project.totalFrames * contentWidth;
-                double loadRight = (double)load.EndFrame / project.totalFrames * contentWidth;
-
-                if (loadRight < scrollOffset || loadLeft > scrollOffset + viewportWidth) continue;
-
-                double left = (loadLeft - scrollOffset) / viewportWidth * canvasWidth;
-                double right = (loadRight - scrollOffset) / viewportWidth * canvasWidth;
-                left = Math.Max(left, 0);
-                right = Math.Min(right, canvasWidth);
+                double left = 10 + (double)load.StartFrame / project.totalFrames * trackLength;
+                double right = 10 + (double)load.EndFrame / project.totalFrames * trackLength;
                 double width = Math.Max(right - left, 2);
 
                 var rect = new System.Windows.Shapes.Rectangle {
@@ -211,15 +201,9 @@ namespace unload {
                               (sliderTimeline.Maximum - sliderTimeline.Minimum);
             double thumbX = fraction * gridTimeline.ActualWidth;
 
-            double viewLeft = timelineScrollViewer.HorizontalOffset;
-            double viewRight = viewLeft + timelineScrollViewer.ViewportWidth;
-
-            const double margin = 20;
-            if (thumbX < viewLeft + margin) {
-                timelineScrollViewer.ScrollToHorizontalOffset(thumbX - margin);
-            } else if (thumbX > viewRight - margin) {
-                timelineScrollViewer.ScrollToHorizontalOffset(thumbX - timelineScrollViewer.ViewportWidth + margin);
-            }
+            double offset = Math.Clamp(thumbX - timelineScrollViewer.ViewportWidth / 2,
+                0, timelineScrollViewer.ScrollableWidth);
+            timelineScrollViewer.ScrollToHorizontalOffset(offset);
         }
 
         private void UpdatePickedLoadPreview() {
@@ -400,7 +384,17 @@ namespace unload {
             UpdateLoadOverlay();
         }
 
-        private void timelineScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateLoadOverlay();
+        private void timelineScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e) {
+            UpdateLoadOverlay();
+            timelineScrollBar.Maximum = timelineScrollViewer.ScrollableWidth;
+            timelineScrollBar.ViewportSize = timelineScrollViewer.ViewportWidth;
+            timelineScrollBar.Value = timelineScrollViewer.HorizontalOffset;
+            timelineScrollBar.Visibility = timelineScrollViewer.ScrollableWidth > 0
+                ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        private void timelineScrollBar_Scroll(object sender, System.Windows.Controls.Primitives.ScrollEventArgs e) =>
+            timelineScrollViewer.ScrollToHorizontalOffset(e.NewValue);
 
         private void timelineScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e) {
             double mouseXInViewport = e.GetPosition(timelineScrollViewer).X;
