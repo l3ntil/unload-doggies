@@ -351,11 +351,13 @@ namespace unload {
             double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
                               (sliderTimeline.Maximum - sliderTimeline.Minimum);
             double thumbX = fraction * gridTimeline.ActualWidth;
+            double viewLeft = timelineScrollViewer.HorizontalOffset;
+            double viewRight = viewLeft + timelineScrollViewer.ViewportWidth;
 
-            double offset = Math.Clamp(thumbX - timelineScrollViewer.ViewportWidth / 2,
-                0, timelineScrollViewer.ScrollableWidth);
+            if (thumbX >= viewLeft && thumbX <= viewRight) return;
 
-            timelineScrollViewer.ScrollToHorizontalOffset(offset);
+            double target = thumbX < viewLeft ? thumbX : thumbX - timelineScrollViewer.ViewportWidth;
+            timelineScrollViewer.ScrollToHorizontalOffset(Math.Clamp(target, 0, timelineScrollViewer.ScrollableWidth));
         }
 
         private void sliderTimeline_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) {
