@@ -1,12 +1,17 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using unload.Properties;
+using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace unload {
     public partial class LoadCheckWindow : Window, INotifyPropertyChanged {
@@ -20,6 +25,7 @@ namespace unload {
         private int endFrame;
 
         private bool returningToMainWindow;
+        private bool updatingLoad;
 
         private readonly int largeStepSize = 100;
         private readonly HashSet<string> shownFrameWarnings = new();
@@ -29,7 +35,10 @@ namespace unload {
             set {
                 EnsureAtLeastOneDetectedLoad(false);
                 loadIndex = Math.Clamp(value, 1, project.DetectedLoads.Count) - 1;
+                updatingLoad = true;
                 ShowLoadScreen(loadIndex);
+                SyncSliderToCurrentLoad();
+                updatingLoad = false;
                 ShowLoadInfo(loadIndex);
                 HighlightCurrentLoads();
                 OnPropertyChanged();
@@ -45,11 +54,15 @@ namespace unload {
 
                 DetectedLoad load = project.DetectedLoads[loadIndex];
                 load.StartFrame = startFrame;
-                UpdateDetectedLoads();
 
-                if (LoadNumber != load.Number) LoadNumber = load.Number;
+                if (!updatingLoad) {
+                    UpdateDetectedLoads();
 
-                ShowLoadInfo(loadIndex);
+                    if (LoadNumber != load.Number) LoadNumber = load.Number;
+
+                    ShowLoadInfo(loadIndex);
+                }
+
                 OnPropertyChanged();
             }
         }
@@ -63,11 +76,15 @@ namespace unload {
 
                 DetectedLoad load = project.DetectedLoads[loadIndex];
                 load.EndFrame = endFrame;
-                UpdateDetectedLoads();
 
-                if (LoadNumber != load.Number) LoadNumber = load.Number;
+                if (!updatingLoad) {
+                    UpdateDetectedLoads();
 
-                ShowLoadInfo(loadIndex);
+                    if (LoadNumber != load.Number) LoadNumber = load.Number;
+
+                    ShowLoadInfo(loadIndex);
+                }
+
                 OnPropertyChanged();
             }
         }
@@ -96,6 +113,8 @@ namespace unload {
             txtStartFrame.PreviewTextInput += TextBoxValidator.ForceInteger;
             txtEndFrame.PreviewTextInput += TextBoxValidator.ForceInteger;
             txtStepSize.PreviewTextInput += TextBoxValidator.ForceInteger;
+
+            canvasLoadBars.SizeChanged += (s, e) => UpdateLoadBars();
 
             EnsureAtLeastOneDetectedLoad(true);
             UpdateDetectedLoads();
@@ -131,10 +150,21 @@ namespace unload {
             }
         }
 
-        private void SetFrameImage(Image imageControl, int frameIndex, string context) {
+        private async void SetFrameImage(Image imageControl, int frameIndex, string context) {
             try {
-                Uri imageUri = new(Path.Join(project.framesDirectory, $"{frameIndex}.jpg"));
-                imageControl.Source = new BitmapImage(imageUri);
+                string path = Path.Join(project.framesDirectory, $"{frameIndex}.jpg");
+
+                BitmapImage bitmap = await Task.Run(() => {
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.UriSource = new Uri(path);
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    return bmp;
+                });
+
+                imageControl.Source = bitmap;
             }
             catch (Exception ex) {
                 imageControl.Source = null;
@@ -173,14 +203,26 @@ namespace unload {
             int frames = load.EndFrame - load.StartFrame + 1;
             TimeSpan loadTime = TimeSpan.FromSeconds(Math.Round(frames / project.fps, 3));
             txtLoadInfo.Text = $"Frames: {frames}, Duration: {loadTime:mm\\:ss\\.fff}";
+            UpdateVideoTime(load);
         }
 
         private void UpdateDetectedLoads(DetectedLoad? scrollTo = null) {
             EnsureAtLeastOneDetectedLoad(false);
             project.OrderLoads();
             lbxLoads.ItemsSource = new ObservableCollection<DetectedLoad>(project.DetectedLoads);
-            sliderTimeline.Maximum = project.DetectedLoads.Count;
             loadIndex = Math.Clamp(loadIndex, 0, project.DetectedLoads.Count - 1);
+
+            sliderTimeline.Minimum = 1;
+            sliderTimeline.Maximum = project.totalFrames;
+
+            var ticks = new DoubleCollection();
+
+            foreach (var load in project.DetectedLoads) {
+                ticks.Add(load.StartFrame);
+                ticks.Add(load.EndFrame);
+            }
+
+            sliderTimeline.Ticks = ticks;
 
             lbxLoads.UpdateLayout();
             HighlightCurrentLoads();
@@ -197,6 +239,88 @@ namespace unload {
         private void HighlightCurrentLoads() {
             for (int i = 0; i < project.DetectedLoads.Count; i++) {
                 LoadHighlighter.HighlightItem(lbxLoads, i, i == loadIndex);
+            }
+            UpdateLoadBars();
+        }
+
+        private static readonly SolidColorBrush loadBarBrush = new(
+            (Color)ColorConverter.ConvertFromString("#E8A317"));
+
+        private static readonly SolidColorBrush loadBarActiveBrush = new(
+            (Color)ColorConverter.ConvertFromString("#FFB829"));
+
+        private void UpdateLoadBars() {
+            canvasLoadBars.Children.Clear();
+
+            if (project.DetectedLoads.Count == 0 || project.totalFrames <= 0) return;
+
+            double canvasWidth = canvasLoadBars.ActualWidth;
+            double canvasHeight = canvasLoadBars.ActualHeight;
+
+            if (canvasWidth <= 0 || canvasHeight <= 0) return;
+
+            Point sliderOffset = sliderTimeline.TranslatePoint(new Point(0, 0), canvasLoadBars);
+
+            double overlayMargin = 10;
+            double overlayLeft = sliderOffset.X + overlayMargin;
+            double overlayWidth = sliderTimeline.ActualWidth - 2 * overlayMargin;
+
+            if (overlayWidth <= 0) return;
+
+            for (int i = 0; i < project.DetectedLoads.Count; i++) {
+                DetectedLoad load = project.DetectedLoads[i];
+
+                double left = overlayLeft + (double)load.StartFrame / project.totalFrames * overlayWidth;
+                double width = (double)(load.EndFrame - load.StartFrame) / project.totalFrames * overlayWidth;
+                width = Math.Max(width, 2);
+
+                var bar = new Rectangle {
+                    Width = width,
+                    Height = 18,
+                    Fill = i == loadIndex ? loadBarActiveBrush : loadBarBrush
+                };
+
+                Canvas.SetLeft(bar, left);
+                Canvas.SetTop(bar, 0);
+                canvasLoadBars.Children.Add(bar);
+            }
+        }
+
+        private void UpdateVideoTime(DetectedLoad load) {
+            double midFrame = (load.StartFrame + load.EndFrame) / 2.0;
+            TimeSpan time = TimeSpan.FromSeconds(midFrame / project.fps);
+            
+            txtVideoTime.Text = time.ToString(@"mm\:ss\.fff");
+        }
+
+        private void SyncSliderToCurrentLoad() {
+            if (loadIndex < 0 || loadIndex >= project.DetectedLoads.Count) return;
+
+            DetectedLoad load = project.DetectedLoads[loadIndex];
+            sliderTimeline.Value = load.StartFrame;
+        }
+
+        private void sliderTimeline_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) {
+            if (updatingLoad) return;
+
+            double sliderValue = sliderTimeline.Value;
+            int closestIndex = 0;
+            double closestDistance = double.MaxValue;
+
+            for (int i = 0; i < project.DetectedLoads.Count; i++) {
+                DetectedLoad load = project.DetectedLoads[i];
+                double distStart = Math.Abs(sliderValue - load.StartFrame);
+                double distEnd = Math.Abs(sliderValue - load.EndFrame);
+                double distance = Math.Min(distStart, distEnd);
+
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closestIndex = i;
+                }
+            }
+
+            if (closestIndex != loadIndex) {
+                LoadNumber = closestIndex + 1;
             }
         }
 
@@ -324,6 +448,14 @@ namespace unload {
 
             if (mainWindow.IsVisible) e.Cancel = true;
             SaveSettings();
+        }
+
+        private void TextBox_KeyDown(object sender, KeyEventArgs e) {
+            if (e.Key != Key.Enter || sender is not TextBox textBox) return;
+
+            BindingExpression binding = textBox.GetBindingExpression(TextBox.TextProperty);
+            binding?.UpdateSource();
+            e.Handled = true;
         }
 
         protected void OnPropertyChanged(string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
