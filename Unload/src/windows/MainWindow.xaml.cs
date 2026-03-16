@@ -72,7 +72,7 @@ namespace unload {
 
             UpdateDetectedLoads();
 
-            loadOverlayItems.SizeChanged += (s, e) => UpdateLoadOverlay();
+            canvasLoadOverlay.SizeChanged += (s, e) => UpdateLoadOverlay();
             timelineScrollViewer.SizeChanged += (s, e) => UpdateZoom(zoomScale);
 
             sliderTimeline.Maximum = project.totalFrames;
@@ -116,22 +116,35 @@ namespace unload {
         }
 
         private void UpdateLoadOverlay() {
-            loadOverlayItems.Items.Clear();
+            canvasLoadOverlay.Children.Clear();
 
             if (project.DetectedLoads.Count == 0 || project.totalFrames <= 0)
                 return;
 
-            double actualWidth = loadOverlayItems.ActualWidth;
-            if (actualWidth <= 0) return;
+            double canvasWidth = canvasLoadOverlay.ActualWidth;
+            if (canvasWidth <= 0) return;
+
+            double contentWidth = gridTimeline.Width > 0 ? gridTimeline.Width : gridTimeline.ActualWidth;
+            if (contentWidth <= 0) return;
+
+            double scrollOffset = timelineScrollViewer.HorizontalOffset;
+            double viewportWidth = timelineScrollViewer.ViewportWidth;
 
             var brush = new System.Windows.Media.SolidColorBrush(
                 (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E8A317")
             );
 
             foreach (var load in project.DetectedLoads) {
-                double left = (double)load.StartFrame / project.totalFrames * actualWidth;
-                double width = (double)(load.EndFrame - load.StartFrame) / project.totalFrames * actualWidth;
-                width = Math.Max(width, 2);
+                double loadLeft = (double)load.StartFrame / project.totalFrames * contentWidth;
+                double loadRight = (double)load.EndFrame / project.totalFrames * contentWidth;
+
+                if (loadRight < scrollOffset || loadLeft > scrollOffset + viewportWidth) continue;
+
+                double left = (loadLeft - scrollOffset) / viewportWidth * canvasWidth;
+                double right = (loadRight - scrollOffset) / viewportWidth * canvasWidth;
+                left = Math.Max(left, 0);
+                right = Math.Min(right, canvasWidth);
+                double width = Math.Max(right - left, 2);
 
                 var rect = new System.Windows.Shapes.Rectangle {
                     Fill = brush,
@@ -139,7 +152,7 @@ namespace unload {
                     Width = width,
                 };
                 Canvas.SetLeft(rect, left);
-                loadOverlayItems.Items.Add(rect);
+                canvasLoadOverlay.Children.Add(rect);
             }
         }
 
@@ -362,25 +375,42 @@ namespace unload {
             return Math.Max(1, (int)Math.Round(frames));
         }
 
-        private void UpdateZoom(double newScale) {
-            zoomScale = Math.Clamp(newScale, 1.0, 100.0);
+        private void UpdateZoom(double newScale, double? targetFraction = null, double? mouseXInViewport = null) {
+            zoomScale = Math.Clamp(newScale, 1.0, 20000.0);
             txtZoomPercent.Text = $"{(int)Math.Round(zoomScale * 100)}%";
 
             double baseWidth = timelineScrollViewer.ActualWidth;
             if (baseWidth > 0) {
-                double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
-                                  (sliderTimeline.Maximum - sliderTimeline.Minimum);
-
                 double newWidth = baseWidth * zoomScale;
                 gridTimeline.Width = newWidth;
-
                 gridTimeline.UpdateLayout();
-                double thumbOffset = fraction * newWidth;
-                double viewportHalf = timelineScrollViewer.ViewportWidth / 2;
-                timelineScrollViewer.ScrollToHorizontalOffset(thumbOffset - viewportHalf);
+
+                if (targetFraction.HasValue && mouseXInViewport.HasValue) {
+                    double newOffset = targetFraction.Value * newWidth - mouseXInViewport.Value;
+                    timelineScrollViewer.ScrollToHorizontalOffset(newOffset);
+                } else {
+                    double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
+                                      (sliderTimeline.Maximum - sliderTimeline.Minimum);
+                    double thumbOffset = fraction * newWidth;
+                    double viewportHalf = timelineScrollViewer.ViewportWidth / 2;
+                    timelineScrollViewer.ScrollToHorizontalOffset(thumbOffset - viewportHalf);
+                }
             }
 
             UpdateLoadOverlay();
+        }
+
+        private void timelineScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateLoadOverlay();
+
+        private void timelineScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e) {
+            double mouseXInViewport = e.GetPosition(timelineScrollViewer).X;
+            double mouseXInContent = timelineScrollViewer.HorizontalOffset + mouseXInViewport;
+            double contentWidth = gridTimeline.Width > 0 ? gridTimeline.Width : gridTimeline.ActualWidth;
+            double fraction = contentWidth > 0 ? Math.Clamp(mouseXInContent / contentWidth, 0, 1) : 0.5;
+
+            double newScale = e.Delta > 0 ? zoomScale * 1.1 : zoomScale / 1.1;
+            UpdateZoom(newScale, fraction, mouseXInViewport);
+            e.Handled = true;
         }
 
         private bool HasCropping() => sliderCropTop.Value > 0 || sliderCropBottom.Value > 0 ||
@@ -741,10 +771,6 @@ namespace unload {
             btnToggleRight.HorizontalAlignment = HorizontalAlignment.Left;
             txtDetectedLoadsHeader.Margin = new Thickness(14, 0, 0, 0);
         }
-
-        private void btnZoomIn_Click(object sender, RoutedEventArgs e) => UpdateZoom(zoomScale * 1.25);
-
-        private void btnZoomOut_Click(object sender, RoutedEventArgs e) => UpdateZoom(zoomScale / 1.25);
 
         private void btnBack_Click(object sender, RoutedEventArgs e) {
             if (!TryGetFrameTextValue(txtVideoFrame, "video frame", out int currentFrame)) return;

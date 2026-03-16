@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -26,6 +27,7 @@ namespace unload {
 
         private bool returningToMainWindow;
         private bool updatingLoad;
+        private double zoomScale = 1.0;
 
         private readonly int largeStepSize = 100;
         private readonly HashSet<string> shownFrameWarnings = new();
@@ -115,6 +117,7 @@ namespace unload {
             txtStepSize.PreviewTextInput += TextBoxValidator.ForceInteger;
 
             canvasLoadBars.SizeChanged += (s, e) => UpdateLoadBars();
+            timelineScrollViewer.SizeChanged += (s, e) => UpdateZoom(zoomScale);
 
             EnsureAtLeastOneDetectedLoad(true);
             UpdateDetectedLoads();
@@ -202,7 +205,8 @@ namespace unload {
             DetectedLoad load = project.DetectedLoads[frameIndex];
             int frames = load.EndFrame - load.StartFrame + 1;
             TimeSpan loadTime = TimeSpan.FromSeconds(Math.Round(frames / project.fps, 3));
-            txtLoadInfo.Text = $"Frames: {frames}, Duration: {loadTime:mm\\:ss\\.fff}";
+            txtCurrentFrame.Text = $"{load.StartFrame} - {load.EndFrame}";
+            txtLoadInfo.Text = $"Frames: {frames} | Duration: {loadTime:mm\\:ss\\.fff}";
             UpdateVideoTime(load);
         }
 
@@ -249,30 +253,71 @@ namespace unload {
         private static readonly SolidColorBrush loadBarActiveBrush = new(
             (Color)ColorConverter.ConvertFromString("#FFB829"));
 
+        private void UpdateZoom(double newScale, double? targetFraction = null, double? mouseXInViewport = null) {
+            zoomScale = Math.Clamp(newScale, 1.0, 20000.0);
+            txtZoomPercent.Text = $"{(int)Math.Round(zoomScale * 100)}%";
+
+            double baseWidth = timelineScrollViewer.ActualWidth;
+            if (baseWidth > 0) {
+                double newWidth = baseWidth * zoomScale;
+                gridTimeline.Width = newWidth;
+                gridTimeline.UpdateLayout();
+
+                if (targetFraction.HasValue && mouseXInViewport.HasValue) {
+                    double newOffset = targetFraction.Value * newWidth - mouseXInViewport.Value;
+                    timelineScrollViewer.ScrollToHorizontalOffset(newOffset);
+                } else {
+                    double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
+                                      (sliderTimeline.Maximum - sliderTimeline.Minimum);
+                    double thumbOffset = fraction * newWidth;
+                    double viewportHalf = timelineScrollViewer.ViewportWidth / 2;
+                    timelineScrollViewer.ScrollToHorizontalOffset(thumbOffset - viewportHalf);
+                }
+            }
+
+            UpdateLoadBars();
+        }
+
+        private void timelineScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateLoadBars();
+
+        private void timelineScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e) {
+            double mouseXInViewport = e.GetPosition(timelineScrollViewer).X;
+            double mouseXInContent = timelineScrollViewer.HorizontalOffset + mouseXInViewport;
+            double contentWidth = gridTimeline.Width > 0 ? gridTimeline.Width : gridTimeline.ActualWidth;
+            double fraction = contentWidth > 0 ? Math.Clamp(mouseXInContent / contentWidth, 0, 1) : 0.5;
+
+            double newScale = e.Delta > 0 ? zoomScale * 1.1 : zoomScale / 1.1;
+            UpdateZoom(newScale, fraction, mouseXInViewport);
+            e.Handled = true;
+        }
+
         private void UpdateLoadBars() {
             canvasLoadBars.Children.Clear();
 
             if (project.DetectedLoads.Count == 0 || project.totalFrames <= 0) return;
 
             double canvasWidth = canvasLoadBars.ActualWidth;
-            double canvasHeight = canvasLoadBars.ActualHeight;
+            if (canvasWidth <= 0) return;
 
-            if (canvasWidth <= 0 || canvasHeight <= 0) return;
+            double contentWidth = gridTimeline.Width > 0 ? gridTimeline.Width : gridTimeline.ActualWidth;
+            if (contentWidth <= 0) return;
 
-            Point sliderOffset = sliderTimeline.TranslatePoint(new Point(0, 0), canvasLoadBars);
-
-            double overlayMargin = 10;
-            double overlayLeft = sliderOffset.X + overlayMargin;
-            double overlayWidth = sliderTimeline.ActualWidth - 2 * overlayMargin;
-
-            if (overlayWidth <= 0) return;
+            double scrollOffset = timelineScrollViewer.HorizontalOffset;
+            double viewportWidth = timelineScrollViewer.ViewportWidth;
 
             for (int i = 0; i < project.DetectedLoads.Count; i++) {
                 DetectedLoad load = project.DetectedLoads[i];
 
-                double left = overlayLeft + (double)load.StartFrame / project.totalFrames * overlayWidth;
-                double width = (double)(load.EndFrame - load.StartFrame) / project.totalFrames * overlayWidth;
-                width = Math.Max(width, 2);
+                double loadLeft = (double)load.StartFrame / project.totalFrames * contentWidth;
+                double loadRight = (double)load.EndFrame / project.totalFrames * contentWidth;
+
+                if (loadRight < scrollOffset || loadLeft > scrollOffset + viewportWidth) continue;
+
+                double left = (loadLeft - scrollOffset) / viewportWidth * canvasWidth;
+                double right = (loadRight - scrollOffset) / viewportWidth * canvasWidth;
+                left = Math.Max(left, 0);
+                right = Math.Min(right, canvasWidth);
+                double width = Math.Max(right - left, 2);
 
                 var bar = new Rectangle {
                     Width = width,
@@ -287,10 +332,10 @@ namespace unload {
         }
 
         private void UpdateVideoTime(DetectedLoad load) {
-            double midFrame = (load.StartFrame + load.EndFrame) / 2.0;
-            TimeSpan time = TimeSpan.FromSeconds(midFrame / project.fps);
-            
-            txtVideoTime.Text = time.ToString(@"mm\:ss\.fff");
+            TimeSpan startTime = TimeSpan.FromSeconds(load.StartFrame / project.fps);
+            TimeSpan endTime = TimeSpan.FromSeconds(load.EndFrame / project.fps);
+
+            txtVideoTime.Text = $"{startTime:mm\\:ss\\.fff} - {endTime:mm\\:ss\\.fff}";
         }
 
         private void SyncSliderToCurrentLoad() {
@@ -298,6 +343,39 @@ namespace unload {
 
             DetectedLoad load = project.DetectedLoads[loadIndex];
             sliderTimeline.Value = load.StartFrame;
+        }
+
+        private void sliderTimeline_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) {
+            DependencyObject? hit = e.OriginalSource as DependencyObject;
+            while (hit != null) {
+                if (hit is Thumb) return;
+                hit = VisualTreeHelper.GetParent(hit);
+            }
+
+            double clickX = e.GetPosition(sliderTimeline).X;
+            double sliderWidth = sliderTimeline.ActualWidth;
+            if (sliderWidth <= 0) return;
+
+            double margin = 10;
+            double trackFraction = Math.Clamp((clickX - margin) / (sliderWidth - 2 * margin), 0, 1);
+            double clickedFrame = sliderTimeline.Minimum + trackFraction * (sliderTimeline.Maximum - sliderTimeline.Minimum);
+
+            int closestIndex = 0;
+            double closestDistance = double.MaxValue;
+
+            for (int i = 0; i < project.DetectedLoads.Count; i++) {
+                DetectedLoad load = project.DetectedLoads[i];
+                double midFrame = (load.StartFrame + load.EndFrame) / 2.0;
+                double distance = Math.Abs(clickedFrame - midFrame);
+
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closestIndex = i;
+                }
+            }
+
+            LoadNumber = closestIndex + 1;
+            e.Handled = true;
         }
 
         private void sliderTimeline_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) {

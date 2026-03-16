@@ -136,12 +136,34 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Canvas Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" x:Name="canvasLoadBars" Height="18" VerticalAlignment="Center" Margin="10,0,10,0" ClipToBounds="True" IsHitTestVisible="False"/>
-                        <Slider Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" x:Name="sliderTimeline" Height="25" Margin="0,0,0,5" TickPlacement="BottomRight" IsSnapToTickEnabled="True" ValueChanged="sliderTimeline_ValueChanged"/>
-                        <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" x:Name="txtVideoTime" Text="00:00.000" FontSize="11" Foreground="{DynamicResource secondaryLight}" HorizontalAlignment="Right" Margin="0,0,0,3"/>
+                        <ScrollViewer Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" x:Name="timelineScrollViewer"
+                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                      Margin="0,0,0,5" Style="{x:Null}"
+                                      PreviewMouseWheel="timelineScrollViewer_PreviewMouseWheel"
+                                      ScrollChanged="timelineScrollViewer_ScrollChanged">
+                            <ScrollViewer.Resources>
+                                <Style TargetType="ScrollBar">
+                                    <Style.Triggers>
+                                        <Trigger Property="Orientation" Value="Horizontal">
+                                            <Setter Property="Height" Value="7" />
+                                            <Setter Property="MinHeight" Value="0" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ScrollViewer.Resources>
+                            <Grid x:Name="gridTimeline" Height="30">
+                                <Slider x:Name="sliderTimeline" Height="25" TickPlacement="BottomRight" IsSnapToTickEnabled="True" ValueChanged="sliderTimeline_ValueChanged" PreviewMouseLeftButtonDown="sliderTimeline_PreviewMouseLeftButtonDown"/>
+                            </Grid>
+                        </ScrollViewer>
+                        <Canvas Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" x:Name="canvasLoadBars" Height="18" VerticalAlignment="Center" Margin="10,0,10,6" ClipToBounds="True" IsHitTestVisible="False"/>
+                        <TextBlock Grid.Row="1" Grid.Column="4" x:Name="txtZoomPercent" Text="100%" FontSize="14" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,0,3"/>
                         <Button Grid.Row="2" Grid.Column="0" x:Name="btnBack" Margin="0,0,5,0" Width="40" Content="◄" FontFamily="Arial" Click="btnBack_Click"/>
                         <Button Grid.Row="2" Grid.Column="1" x:Name="btnForward" Margin="0,0,0,0" Width="40" Content="►" FontFamily="Arial" Click="btnForward_Click"/>
-                        <TextBlock Grid.Row="2" Grid.Column="2" x:Name="txtLoadInfo" Text="Load Info" Margin="10,0,10,0" HorizontalAlignment="Center"/>
+                        <StackPanel Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" Grid.ColumnSpan="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="txtCurrentFrame" Text="" FontSize="11" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="txtVideoTime" Text="" FontSize="11" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="txtLoadInfo" Text="" FontSize="11" HorizontalAlignment="Center"/>
+                        </StackPanel>
                         <Button Grid.Row="2" Grid.Column="3" x:Name="btnRemoveLoad" Margin="0,0,5,0" Width="90" Content="Remove Load" Click="btnRemoveLoad_Click"/>
                         <TextBox Grid.Row="2" Grid.Column="4" x:Name="txtLoadNumber" Margin="0,0,0,0" Text="{Binding LoadNumber}" Width="50" Height="22" TextAlignment="Right" KeyDown="TextBox_KeyDown"/>
                     </Grid>
