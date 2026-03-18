@@ -1,0 +1,60 @@
+syntax = "proto3";
+option csharp_namespace = "unload";
+
+message UnloadProject {
+  string file_name = 1;
+  double fps = 2;
+  
+  int32 expected_frames = 3;
+  string video_path = 4;
+  int32 frame_width = 5;
+  int32 frame_height = 6;
+  UnloadProjectState state = 7;
+  bool has_embedded_video = 8;
+}
+
+message UnloadProjectState {
+  repeated int32 picked_load_frames = 1;
+  repeated UnloadPickedLoadFrame picked_load_frame_settings = 2;
+  double crop_top = 3;
+  double crop_bottom = 4;
+  double crop_left = 5;
+  double crop_right = 6;
+  int32 start_frame = 7;
+  int32 end_frame = 8;
+  string project_state_name = 9;
+  repeated UnloadDetectedLoad detected_loads = 10;
+  map<int32, bytes> hashed_frames = 11;
+  int32 bridge_gap_frames = 14;
+  repeated UnloadHashedFrameSet hashed_frame_sets = 15;
+  bytes frame_stillness = 16;
+  bytes frame_colors = 17;
+}
+
+message UnloadPickedLoadFrame {
+  int32 frame_index = 1;
+  int32 min_frames = 2;
+  int32 max_frames = 3;
+  string label = 4;
+  double crop_top = 5;
+  double crop_bottom = 6;
+  double crop_left = 7;
+  double crop_right = 8;
+  double min_similarity = 9;
+}
+
+message UnloadHashedFrameSet {
+  double crop_left = 1;
+  double crop_top = 2;
+  double crop_width = 3;
+  double crop_height = 4;
+  map<int32, bytes> frames = 5;
+}
+
+message UnloadDetectedLoad {
+  int32 number = 1;
+  int32 start_frame = 2;
+  int32 end_frame = 3;
+  string matched_references = 4;
+  string label = 5;
+}

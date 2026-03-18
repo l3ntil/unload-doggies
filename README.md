@@ -10,7 +10,9 @@ This includes:
 - Persistence of project loads, crop, etc. 
 - Graceful error handling to prevent and help diagnose unexpected crashes
 - Loads visible from the main timeline
-- Zooming and panning on the timeline
+- Timeline zooming and panning
 - Navigation hotkeys
+- Live video playback
+- Other cool stuff I can't think of right now
 
 The original repository can be found [here](https://github.com/milankarman/Unload).

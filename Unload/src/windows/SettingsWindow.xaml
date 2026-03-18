@@ -21,6 +21,7 @@
                 <RowDefinition Height="auto"/>
                 <RowDefinition Height="auto"/>
                 <RowDefinition Height="auto"/>
+                <RowDefinition Height="auto"/>
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*"/>
@@ -35,10 +36,13 @@
             <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxScrollToCurrentLoad"
                       Margin="0,0,0,10" Content="Scroll to current load" HorizontalAlignment="Left"
                       VerticalContentAlignment="Center" IsChecked="True" />
-            <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxSaveLoadDetectionSettings"
+            <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxAutoSave"
+                      Margin="0,0,0,10" Content="Auto save" HorizontalAlignment="Left"
+                      VerticalContentAlignment="Center" IsChecked="True" />
+            <CheckBox Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" x:Name="cbxSaveLoadDetectionSettings"
                       Margin="0,0,0,15" Content="Save load detection settings" HorizontalAlignment="Left"
                       VerticalContentAlignment="Center" IsChecked="False" />
-            <Grid Grid.Row="4" Grid.ColumnSpan="2">
+            <Grid Grid.Row="5" Grid.ColumnSpan="2">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1*"/>
                     <ColumnDefinition Width="1*"/>

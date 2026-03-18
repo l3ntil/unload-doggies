@@ -4,23 +4,25 @@ stages: [build, release]
   stage: build
   image: mcr.microsoft.com/dotnet/sdk:8.0
   script:
-    - apt-get update -qq && apt-get install -yqq zip wget unzip
-    - wget -q https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip -O ffmpeg.zip
-    - unzip -q ffmpeg.zip
-    - mkdir -p Unload/ffmpeg
-    - cp ffmpeg-master-latest-win64-gpl/bin/ffmpeg.exe Unload/ffmpeg/
-    - cp ffmpeg-master-latest-win64-gpl/bin/ffprobe.exe Unload/ffmpeg/
-    - dotnet publish Unload/Unload.csproj -c $CONFIG -r win-x64 --self-contained -o ./publish
-    - cd publish && zip -r ../Unload-Doggies-${SUFFIX}.zip .
+    - apt-get update -qq && apt-get install -yqq zip xz-utils
+    - curl -sL https://7-zip.org/a/7z2409-linux-x64.tar.xz | tar -xJ -C /usr/local/bin 7zz
+    - dotnet publish Unload/Unload.csproj -c $CONFIG -r $RID --self-contained -p:PublishSingleFile=true -o ./publish
+    - cd publish && zip -r ../Unload-Doggies-${ARCH}-${SUFFIX}.zip .
   artifacts:
     paths:
-      - Unload-Doggies-${SUFFIX}.zip
+      - Unload-Doggies-${ARCH}-${SUFFIX}.zip
 
 build-debug:
   extends: .build
   variables:
     CONFIG: Debug
     SUFFIX: debug
+  parallel:
+    matrix:
+      - RID: win-x64
+        ARCH: x64
+      - RID: win-arm64
+        ARCH: arm64
   rules:
     - if: $CI_COMMIT_TAG
       when: never
@@ -33,6 +35,12 @@ build-release:
   variables:
     CONFIG: Release
     SUFFIX: release
+  parallel:
+    matrix:
+      - RID: win-x64
+        ARCH: x64
+      - RID: win-arm64
+        ARCH: arm64
   rules:
     - if: $CI_COMMIT_TAG
 
@@ -41,7 +49,9 @@ release:
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   variables:
     GIT_DEPTH: 0
-  needs: [build-release]
+  needs:
+    - job: build-release
+      artifacts: true
   rules:
     - if: $CI_COMMIT_TAG
   before_script:
@@ -60,5 +70,7 @@ release:
     description: ./changelog.md
     assets:
       links:
-        - name: Unload-Doggies-release.zip
-          url: ${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/Unload-Doggies-release.zip?job=build-release
+        - name: Unload-Doggies-x64-release.zip
+          url: ${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/Unload-Doggies-x64-release.zip?job=build-release
+        - name: Unload-Doggies-arm64-release.zip
+          url: ${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/Unload-Doggies-arm64-release.zip?job=build-release

@@ -1,15 +1,35 @@
-﻿<Window x:Class="unload.LoadCheckWindow"
+<Window x:Class="unload.LoadCheckWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:unload"
         mc:Ignorable="d"
-        Title="Unload-Doggies" Height="750" Width="1330" MinHeight="670" MinWidth="1100" WindowStartupLocation="CenterScreen" Style="{DynamicResource CustomWindowStyle}" Icon="../../icon/icon_32.png" Closing="Window_Closing">
+        Title="Unload-Doggies" Height="750" Width="1330" MinHeight="670" MinWidth="1100" WindowStartupLocation="CenterScreen" Style="{DynamicResource CustomWindowStyle}" Icon="../../icon/icon_32.png" Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown">
     <Window.TaskbarItemInfo>
         <TaskbarItemInfo/>
     </Window.TaskbarItemInfo>
     <Window.Resources>
+        <ControlTemplate x:Key="ThumblessSlider" TargetType="Slider">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" MinHeight="{TemplateBinding MinHeight}" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Track Grid.Row="1" x:Name="PART_Track">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource SliderRepeatButton1}" Command="Slider.DecreaseLarge" />
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Width="0" Height="0" />
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource SliderRepeatButton}" Command="Slider.IncreaseLarge" />
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+        </ControlTemplate>
         <DataTemplate x:Key="DetectedLoadTemplate">
             <Border Padding="2" CornerRadius="2">
                 <Grid Width="auto" Margin="0,0,0,3">
@@ -18,7 +38,8 @@
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="auto"/>
-                        <ColumnDefinition Width="1*"/>
+                        <ColumnDefinition Width="0.75*"/>
+                        <ColumnDefinition Width="0.75*"/>
                         <ColumnDefinition Width="0.75*"/>
                         <ColumnDefinition Width="0.75*"/>
                         <ColumnDefinition Width="0.75*"/>
@@ -30,21 +51,26 @@
                              Tag="{Binding Path=NumberPlaceholder}" Style="{StaticResource PlaceholderTextBox}" />
                     <TextBlock Grid.Column="2" Text="{Binding Path=StartFrame}" Margin="0,0,0,0"/>
                     <TextBlock Grid.Column="3" Text="{Binding Path=EndFrame}" Margin="5,0,0,0"/>
-                    <TextBox Grid.Column="4" Text="{Binding Path=MatchedReferences, Mode=OneWay}" VerticalAlignment="Center"
+                    <TextBlock Grid.Column="4" Text="{Binding Path=FrameCount}" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                    <TextBox Grid.Column="5" Text="{Binding Path=MatchedReferences, Mode=OneWay}" VerticalAlignment="Center"
                              Margin="0,0,10,0" FontStyle="Italic" Foreground="{DynamicResource secondaryLight}"
                              IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
                              HorizontalAlignment="Left"
                              ToolTip="{Binding Path=MatchedReferences}"/>
-                    <Button Grid.Column="5" Content="-" Width="30" Margin="10,0,0,0" Click="btnDLoadDelete_Click"/>
+                    <Button Grid.Column="6" Content="-" Width="30" Margin="10,0,0,0" Click="btnDLoadDelete_Click"/>
                 </Grid>
             </Border>
         </DataTemplate>
     </Window.Resources>
     <Grid x:Name="gridContainer" Margin="10,10,10,10">
+        <Grid.RowDefinitions>
+            <RowDefinition />
+            <RowDefinition Height="auto" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="1*"/>
             <ColumnDefinition x:Name="colSplitter" Width="Auto"/>
-            <ColumnDefinition x:Name="colRight" Width="400" MinWidth="200" MaxWidth="600"/>
+            <ColumnDefinition x:Name="colRight" Width="450" MinWidth="200" MaxWidth="650"/>
         </Grid.ColumnDefinitions>
         <GridSplitter x:Name="splitterRight" Grid.Column="1" Width="4"
                       HorizontalAlignment="Center" VerticalAlignment="Stretch"
@@ -71,7 +97,7 @@
                         <RowDefinition Height="1*"/>
                     </Grid.RowDefinitions>
                     <GroupBox Grid.Row="0" Header="Start Frame">
-                        <Image x:Name="imgStartFrame"/>
+                        <Image x:Name="imageStartFrame" Stretch="Uniform" />
                     </GroupBox>
                     <Grid Grid.Row="1" Margin="0,10,0,10">
                         <Grid.ColumnDefinitions>
@@ -88,7 +114,7 @@
                         <Button Grid.Column="4" x:Name="btnStartFrameForwardFar" Margin="5,0,0,0" Width="40" Content="►►" FontFamily="Arial" Click="btnStartFrameForwardFar_Click"/>
                     </Grid>
                     <GroupBox Grid.Row="2" Header="Frame Before Start Frame">
-                        <Image x:Name="imgStartFrameBefore"/>
+                        <Image x:Name="imageStartFrameBefore" Stretch="Uniform" />
                     </GroupBox>
                 </Grid>
 
@@ -99,7 +125,7 @@
                         <RowDefinition Height="1*"/>
                     </Grid.RowDefinitions>
                     <GroupBox Grid.Row="0" Header="End Frame">
-                        <Image x:Name="imgEndFrame"/>
+                        <Image x:Name="imageEndFrame" Stretch="Uniform" />
                     </GroupBox>
                     <Grid Grid.Row="1" Margin="0,10,0,10">
                         <Grid.ColumnDefinitions>
@@ -116,7 +142,7 @@
                         <Button Grid.Column="4" x:Name="btnEndFrameForwardFar" Margin="5,0,0,0" Width="40" Content="►►" FontFamily="Arial" Click="btnEndFrameForwardFar_Click"/>
                     </Grid>
                     <GroupBox Grid.Row="2" Header="Frame After End Frame">
-                        <Image x:Name="imgEndFrameAfter"/>
+                        <Image x:Name="imageEndFrameAfter" Stretch="Uniform" />
                     </GroupBox>
                 </Grid>
 
@@ -137,14 +163,31 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
+                        <TextBlock x:Name="txtFrameLeft" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" Panel.ZIndex="3"
+                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="2,0,0,7"
+                                   FontSize="10" Foreground="{DynamicResource secondaryLight}" IsHitTestVisible="False"/>
+                        <TextBlock x:Name="txtFrameRight" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" Panel.ZIndex="3"
+                                   HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,7"
+                                   FontSize="10" Foreground="{DynamicResource secondaryLight}" IsHitTestVisible="False"/>
                         <ScrollViewer Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" x:Name="timelineScrollViewer"
                                       HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                                       Margin="0,0,0,5" Style="{x:Null}"
                                       PreviewMouseWheel="timelineScrollViewer_PreviewMouseWheel"
                                       ScrollChanged="timelineScrollViewer_ScrollChanged">
-                            <Grid x:Name="gridTimeline" Height="30">
-                                <Canvas x:Name="canvasLoadBars" Height="18" VerticalAlignment="Center" ClipToBounds="True" IsHitTestVisible="False"/>
-                                <Slider x:Name="sliderTimeline" Height="25" TickPlacement="BottomRight" IsSnapToTickEnabled="True" ValueChanged="sliderTimeline_ValueChanged" PreviewMouseLeftButtonDown="sliderTimeline_PreviewMouseLeftButtonDown"/>
+                            <Grid x:Name="gridTimeline" Height="65">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="30" />
+                                    <RowDefinition Height="10" />
+                                    <RowDefinition Height="25" />
+                                </Grid.RowDefinitions>
+                                <Canvas x:Name="canvasLoadBars" Grid.Row="0" Height="18" VerticalAlignment="Center" ClipToBounds="True" IsHitTestVisible="False" Panel.ZIndex="2"/>
+                                <Slider x:Name="sliderTimeline" Grid.Row="0" Height="25" TickPlacement="BottomRight" IsSnapToTickEnabled="True" Template="{StaticResource ThumblessSlider}" ValueChanged="sliderTimeline_ValueChanged" PreviewMouseLeftButtonDown="sliderTimeline_PreviewMouseLeftButtonDown"/>
+                                <Canvas x:Name="canvasFrameTicks" Grid.Row="0" Grid.RowSpan="3"
+                                        ClipToBounds="False" IsHitTestVisible="False" Panel.ZIndex="0" />
+                                <Canvas x:Name="canvasDiffGraph" Grid.Row="2" Height="25"
+                                        ClipToBounds="True" IsHitTestVisible="False" />
+                                <Canvas x:Name="canvasStartEndMarkers" Grid.Row="0" Grid.RowSpan="3"
+                                        IsHitTestVisible="False" Panel.ZIndex="2" />
                             </Grid>
                         </ScrollViewer>
                         <ScrollBar Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" x:Name="timelineScrollBar" Orientation="Horizontal" Height="7" MinHeight="0" Style="{StaticResource TimelineScrollBar}" Margin="0,0,0,3" Visibility="Hidden" Scroll="timelineScrollBar_Scroll"/>
@@ -176,7 +219,8 @@
                         <Grid HorizontalAlignment="Stretch" Margin="5,5,5,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="auto"/>
-                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="0.75*"/>
+                                <ColumnDefinition Width="0.75*"/>
                                 <ColumnDefinition Width="0.75*"/>
                                 <ColumnDefinition Width="0.75*"/>
                                 <ColumnDefinition Width="0.75*"/>
@@ -186,8 +230,9 @@
                             <Label Grid.Column="1" Content="Label" HorizontalContentAlignment="Left"/>
                             <Label Grid.Column="2" Content="Start" HorizontalContentAlignment="Left"/>
                             <Label Grid.Column="3" Content="End" HorizontalContentAlignment="Left"/>
-                            <Label Grid.Column="4" Content="Ref(s)" HorizontalContentAlignment="Left"/>
-                            <Button Grid.Column="5" Content="+" x:Name="btnDLoadAdd" Height="20" Click="btnDLoadAdd_Click" />
+                            <Label Grid.Column="4" Content="Frames" HorizontalContentAlignment="Left"/>
+                            <Label Grid.Column="5" Content="Ref(s)" HorizontalContentAlignment="Left"/>
+                            <Button Grid.Column="6" Content="+" x:Name="btnDLoadAdd" Height="20" Click="btnDLoadAdd_Click" />
                         </Grid>
                         <ItemsControl x:Name="lbxLoads" Margin="5,5,5,5"  HorizontalAlignment="Stretch" ItemTemplate="{StaticResource DetectedLoadTemplate}"/>
                     </StackPanel>
@@ -209,5 +254,11 @@
                 </Grid>
             </GroupBox>
         </Grid>
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,6,0,0" FontSize="11"
+                   Foreground="{DynamicResource secondaryLight}">
+            <Run Text="Timeline Zoom:" FontWeight="Bold" /> Scroll
+            <Run Text="  " />
+            <Run Text="Toggle Panel:" FontWeight="Bold" /> ]
+        </TextBlock>
     </Grid>
 </Window>

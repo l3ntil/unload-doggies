@@ -1,11 +1,13 @@
-﻿using System;
+using System;
 using System.Text.RegularExpressions;
 using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace unload {
     public static class TextBoxValidator {
-        // Ensures a textbox only allows integer inputs
+        private static readonly Regex IntegerRegex = new("[^0-9]+");
+        private static readonly Regex DoubleRegex = new("[^0-9.,]+");
+
         public static void ClampInteger(TextBox textBox, int minValue, int maxValue, string formatting = "") {
             if (!string.IsNullOrEmpty(textBox.Text)) {
                 int value = Math.Clamp(int.Parse(textBox.Text), minValue, maxValue);
@@ -13,7 +15,6 @@ namespace unload {
             }
         }
 
-        // Ensures a textbox only allows double inputs
         public static void ClampDouble(TextBox textBox, double minValue, double maxValue, string formatting = "") {
             if (!string.IsNullOrEmpty(textBox.Text)) {
                 double value = Math.Clamp(double.Parse(textBox.Text), minValue, maxValue);
@@ -21,16 +22,10 @@ namespace unload {
             }
         }
 
-        // When applied to a text box this prevents anything other than a round number to be entered
-        public static void ForceInteger(object sender, TextCompositionEventArgs e) {
-            Regex regex = new("[^0-9]+");
-            e.Handled = regex.IsMatch(e.Text);
-        }
+        public static void ForceInteger(object sender, TextCompositionEventArgs e) =>
+            e.Handled = IntegerRegex.IsMatch(e.Text);
 
-        // When applied to a text box this prevents anything other than any number to be entered
-        public static void ForceDouble(object sender, TextCompositionEventArgs e) {
-            Regex regex = new("[^0-9.,]+");
-            e.Handled = regex.IsMatch(e.Text);
-        }
+        public static void ForceDouble(object sender, TextCompositionEventArgs e) =>
+            e.Handled = DoubleRegex.IsMatch(e.Text);
     }
 }

@@ -1,12 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Navigation;
+using Google.Protobuf;
 using Microsoft.Win32;
 using Newtonsoft.Json;
 using unload.Properties;
@@ -15,17 +15,15 @@ namespace unload {
     public partial class StartWindow : Window {
         private class PreviousVideo {
             public string FileName { get; set; }
-            public string ProjectDirectory { get; set; }
+            public string ProjectFilePath { get; set; }
             public DateTime LastOpened { get; set; }
 
-            public PreviousVideo(string fileName, string projectDirectory, DateTime lastOpened) {
+            public PreviousVideo(string fileName, string projectFilePath, DateTime lastOpened) {
                 FileName = fileName;
-                ProjectDirectory = projectDirectory;
+                ProjectFilePath = projectFilePath;
                 LastOpened = lastOpened;
             }
         }
-
-        public string? workingDirectory;
 
         private ObservableCollection<PreviousVideo> previousVideos = new();
 
@@ -37,8 +35,8 @@ namespace unload {
             try {
                 VideoProcessor.SetFFMpegPath();
             }
-            catch {
-                string message = "Failed to initialize FFMpeg. Make sure ffmpeg.exe and ffprobe.exe are located in the ffmpeg folder of this application.";
+            catch (Exception ex) {
+                string message = $"Failed to initialize FFmpeg.\n\n{ex.Message}";
                 MessageBox.Show(message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 Application.Current.Shutdown();
                 return;
@@ -66,76 +64,65 @@ namespace unload {
                 lblNoPreviousVideos.Visibility = Visibility.Visible;
             }
 
-            workingDirectory = string.IsNullOrWhiteSpace(Settings.Default.WorkingDirectory)
-                ? null
-                : Settings.Default.WorkingDirectory;
         }
 
-        public void LoadProject(string projectDirectory) {
-            string infoPath = Path.Join(projectDirectory, "project.json");
-
-            // Check if project info file can be found
-            if (!File.Exists(infoPath)) {
-                string message = "Couldn't find \"project.json\" in project folder. Please convert the video again.";
-                MessageBox.Show(message, "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
-
+        public void LoadProject(string projectFilePath) {
+            if (!File.Exists(projectFilePath)) {
+                MessageBox.Show(
+                    "Couldn't find the project file. Please convert the video again.",
+                    "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            ProjectInfo? info;
+            UnloadProject? info;
+            bool isMergedFormat = false;
+
             try {
-                string jsonString = File.ReadAllText(infoPath);
-                info = JsonConvert.DeserializeObject<ProjectInfo>(jsonString);
+                isMergedFormat = Project.HasUnloadFooter(projectFilePath);
             }
-            catch (Exception ex) {
-                Graceful.ShowWarning(
-                    "Couldn't read \"project.json\" in the project folder. Please convert the video again.",
-                    "Warning",
-                    ex);
-                return;
+            catch { }
+
+            if (isMergedFormat) {
+                try {
+                    info = Project.ReadProjectFromFooter(projectFilePath);
+                }
+                catch (Exception ex) {
+                    Graceful.ShowWarning(
+                        "Couldn't read the project file. Please convert the video again.",
+                        "Warning",
+                        ex);
+                    return;
+                }
+            } else {
+                try {
+                    var bytes = File.ReadAllBytes(projectFilePath);
+                    info = UnloadProject.Parser.ParseFrom(bytes);
+                }
+                catch (Exception ex) {
+                    Graceful.ShowWarning(
+                        "Couldn't read the project file. Please convert the video again.",
+                        "Warning",
+                        ex);
+                    return;
+                }
             }
 
-            // Check if project info contains data
             if (info == null) {
-                string message = "Couldn't read \"project.json\" in project folder. The file might be corrupted. Please convert the video again.";
-                MessageBox.Show(message, "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
-
+                MessageBox.Show(
+                    "Couldn't read the project file. The file might be corrupted. Please convert the video again.",
+                    "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             string fileName = info.FileName;
-            double fps = info.FPS;
+            double fps = info.Fps;
             int totalFrames = info.ExpectedFrames;
 
-            string framesDirectory = Path.Join(projectDirectory, "frames");
-
-            // Check if the same amount of converted images are found as the video has frames (1 missing or 1 extra seems normal)
-            if (!File.Exists(Path.Join(framesDirectory, (totalFrames - 1).ToString() + ".jpg"))) {
-                string message = "Warning, fewer converted frames are found than expected. This could mean that the video has dropped frames.";
-                MessageBox.Show(message, "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-
-            try {
-                totalFrames = Directory.GetFiles(framesDirectory, "*.jpg").Length;
-            }
-            catch (Exception ex) {
-                Graceful.ShowWarning(
-                    "Couldn't read frame images in the project's frames folder.",
-                    "Warning",
-                    ex);
-                return;
-            }
-
             if (fileName != null) {
-                // Add to previously opened videos then sort and save them
                 PreviousVideo? existing = previousVideos.FirstOrDefault(i => i.FileName == fileName);
 
-                if (existing != null) {
-                    existing.LastOpened = DateTime.Now;
-                } else {
-                    PreviousVideo previousVideo = new(fileName, projectDirectory, DateTime.Now);
-                    previousVideos.Add(previousVideo);
-                }
+                if (existing != null) existing.LastOpened = DateTime.Now;
+                else previousVideos.Add(new(fileName, projectFilePath, DateTime.Now));
 
                 previousVideos = new(previousVideos.OrderByDescending(i => i.LastOpened).Take(5).ToList());
 
@@ -151,100 +138,89 @@ namespace unload {
                 }
             }
 
-            // Create the project and start the main window
-            Project project = new(projectDirectory, fileName ?? "Unkown", totalFrames, fps);
+            string? videoPath;
+
+            if (info.HasEmbeddedVideo) {
+                videoPath = projectFilePath;
+            } else {
+                videoPath = info.VideoPath is { Length: > 0 } && File.Exists(info.VideoPath)
+                    ? info.VideoPath
+                    : null;
+
+                if (videoPath == null) {
+                    MessageBox.Show(
+                        "The source video file is missing or unavailable. Please make sure the video exists at its original path.",
+                        "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+
+            int frameWidth = info.FrameWidth;
+            int frameHeight = info.FrameHeight;
+
+            Project project = new(projectFilePath, fileName ?? "Unknown", totalFrames, fps, videoPath, frameWidth, frameHeight, info.HasEmbeddedVideo);
 
             MainWindow mainWindow = new(project);
             mainWindow.Show();
             Close();
         }
 
-        private void btnLoad_Click(object sender, RoutedEventArgs e) {
-            OpenFileDialog dialog = new();
-            dialog.Filter = "Unload Supported Formats|*.3g2;*.3gp;*.3gp2;*.asf;*.avi;*.dvrms;*.flv;*.h261;*.h263;*.h264;*.m2t;" +
-                "*.m2ts;*.m4v;*.mkv;*.mod;*.mov;*.mp4;*.mpg;*.mxf;*.webm;*.wmv;*.xmv;project.json;";
+        private void btnLoadVideo_Click(object sender, RoutedEventArgs e) {
+            OpenFileDialog openDialog = new();
+            openDialog.Filter = "Video Files|*.3g2;*.3gp;*.3gp2;*.asf;*.avi;*.dvrms;*.flv;*.h261;*.h263;*.h264;*.m2t;" +
+                "*.m2ts;*.m4v;*.mkv;*.mod;*.mov;*.mp4;*.mpg;*.mxf;*.webm;*.wmv;*.xmv";
 
-            if (dialog.ShowDialog() == true) {
-                string? projectDirectory;
+            if (openDialog.ShowDialog() != true) return;
 
-                if (dialog.SafeFileName == "project.json") {
-                    projectDirectory = Path.GetDirectoryName(dialog.FileName);
-                } else {
-                    string? fileDirectory = Path.GetDirectoryName(dialog.FileName);
-                    projectDirectory = Path.Join(workingDirectory ?? fileDirectory,
-                        RemoveSymbols(dialog.SafeFileName));
-                }
+            string videoFileName = Path.GetFileName(openDialog.FileName);
+            string videoDir = Path.GetDirectoryName(openDialog.FileName)!;
 
-                if (projectDirectory == null || !Directory.Exists(projectDirectory)) {
-                    MessageBox.Show(
-                        "No project folder accompanying this video found. Convert the video first.",
-                        "Error",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Error);
-                    return;
-                }
+            SaveFileDialog saveDialog = new();
+            saveDialog.Filter = "Unload Project|*.unload";
+            saveDialog.InitialDirectory = videoDir;
+            saveDialog.FileName = videoFileName + ".unload";
 
-                LoadProject(projectDirectory);
+            if (saveDialog.ShowDialog() != true) return;
+
+            string projectFilePath = saveDialog.FileName;
+
+            if (File.Exists(projectFilePath)) {
+                LoadProject(projectFilePath);
+                return;
             }
-        }
 
-        private void btnConvert_Click(object sender, RoutedEventArgs e) {
-            OpenFileDialog dialog = new();
-            dialog.Filter = "Unload Supported Formats|*.3g2;*.3gp;*.3gp2;*.asf;*.avi;*.dvrms;*.flv;*.h261;*.h263;*.h264;*.m2t;" +
-                "*.m2ts;*.m4v;*.mkv;*.mod;*.mov;*.mp4;*.mpg;*.mxf;*.webm;*.wmv;*.xmv;";
-
-            if (dialog.ShowDialog() == true) {
-                // Create project folder to store the image sequence, omitting illegal symbols
-                string? fileDirectory = Path.GetDirectoryName(dialog.FileName);
-
-                string projectDirectory = Path.Join(workingDirectory ?? fileDirectory,
-                    RemoveSymbols(dialog.SafeFileName));
-
-                if (!Directory.Exists(projectDirectory)) {
-                    try {
-                        Directory.CreateDirectory(projectDirectory);
-                    }
-                    catch (Exception ex) {
-                        Graceful.ShowWarning(
-                            "Couldn't create the project directory. Check permissions and path settings.",
-                            "Error",
-                            ex);
-                        return;
-                    }
-                }
-
-                void onFinished() {
-                    gridContainer.IsEnabled = true;
-                    LoadProject(projectDirectory);
-                }
-
-                gridContainer.IsEnabled = false;
-                ConvertWindow convertWindow = new(this, dialog.FileName, projectDirectory, onFinished);
-                convertWindow.GetVideoInfoAndShow();
+            void onFinished() {
+                gridContainer.IsEnabled = true;
+                LoadProject(projectFilePath);
             }
-        }
 
-        private void btnStartSettings_Click(object sender, RoutedEventArgs e) {
-            StartSettingsWindow startSettingsWindow = new(this, workingDirectory);
-            startSettingsWindow.Show();
             gridContainer.IsEnabled = false;
+            ConvertWindow convertWindow = new(this, openDialog.FileName, projectFilePath, onFinished);
+            convertWindow.GetVideoInfoAndShow();
+        }
+
+        private void btnOpenProject_Click(object sender, RoutedEventArgs e) {
+            OpenFileDialog dialog = new();
+            dialog.Filter = "Unload Project|*.unload";
+
+            if (dialog.ShowDialog() != true) return;
+
+            LoadProject(dialog.FileName);
         }
 
         private void btnPreviousVideoLoad_Click(object sender, RoutedEventArgs e) {
-            Button cmd = (Button)sender;
-            if (cmd.DataContext is PreviousVideo previousVideo) {
-                if (!Directory.Exists(previousVideo.ProjectDirectory)) {
-                    MessageBox.Show(
-                        $"{previousVideo.ProjectDirectory} not found. The working directory might have changed or the project folder " +
-                        $"could have been moved or deleted.",
-                        "Error",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Error);
-                    return;
-                }
+            if (((Button)sender).DataContext is not PreviousVideo previousVideo) return;
 
-                LoadProject(previousVideo.ProjectDirectory);
+            if (!File.Exists(previousVideo.ProjectFilePath)) {
+                MessageBox.Show(
+                    $"{previousVideo.ProjectFilePath} not found. The project file could have been moved or deleted.",
+                    "Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                return;
             }
+
+            LoadProject(previousVideo.ProjectFilePath);
         }
 
         private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e) {
@@ -259,11 +235,6 @@ namespace unload {
             }
 
             e.Handled = true;
-        }
-
-        // Removes symbols that conflict with FFmpeg arguments
-        private static string RemoveSymbols(string path) {
-            return Regex.Replace(path, @"[^0-9a-zA-Z\/\\:]+", "");
         }
     }
 }

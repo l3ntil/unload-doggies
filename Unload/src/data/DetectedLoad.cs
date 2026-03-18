@@ -1,11 +1,11 @@
 ﻿namespace unload {
-    // Class holding data of a single detected loading screen
     public class DetectedLoad {
         public int Number { get; set; }
         public int StartFrame { get; set; }
         public int EndFrame { get; set; }
         public string MatchedReferences { get; set; } = "";
         public string Label { get; set; } = "";
+        public int FrameCount => EndFrame - StartFrame + 1;
         public string NumberPlaceholder => $"#{Number}";
 
         public DetectedLoad(int _index, int _startFrame, int _endFrame) {
