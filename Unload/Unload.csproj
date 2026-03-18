@@ -23,6 +23,7 @@
 		<PackageTags>video, timing, moderation, verification, speedrun, speedrunning</PackageTags>
 		<Nullable>enable</Nullable>
 		<Platforms>AnyCPU;x64;x86;ARM64</Platforms>
+		<ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Platform)' == 'ARM64'">
@@ -96,10 +97,6 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<Content Include="ffmpeg-$(NativeArch)\*.dll">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-			<Link>ffmpeg\%(Filename)%(Extension)</Link>
-		</Content>
 		<Content Include="mpv-$(NativeArch)\libmpv-2.dll">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
 			<Link>mpv\libmpv-2.dll</Link>
@@ -109,6 +106,16 @@
 			<LastGenOutput>Settings.Designer.cs</LastGenOutput>
 		</None>
 	</ItemGroup>
+
+	<Target Name="IncludeFFmpegFiles" AfterTargets="Build;Publish" DependsOnTargets="DownloadFFmpeg">
+		<ItemGroup>
+			<FFmpegDlls Include="ffmpeg-$(NativeArch)\*.dll" />
+			<FFmpegExes Include="ffmpeg-$(NativeArch)\*.exe" />
+		</ItemGroup>
+		<MakeDir Directories="$(OutDir)ffmpeg" />
+		<Copy SourceFiles="@(FFmpegDlls)" DestinationFolder="$(OutDir)ffmpeg" SkipUnchangedFiles="true" />
+		<Copy SourceFiles="@(FFmpegExes)" DestinationFolder="$(OutDir)ffmpeg" SkipUnchangedFiles="true" />
+	</Target>
 
 	<Target Name="DownloadFFmpeg" BeforeTargets="PreBuildEvent" Condition="!Exists('$(FFmpegDir)/ffmpeg.exe')">
 		<Message Importance="high" Text="Downloading FFmpeg 7 shared build ($(FFmpegArchiveName))..." />
