@@ -22,6 +22,11 @@
 		<RepositoryType>Git</RepositoryType>
 		<PackageTags>video, timing, moderation, verification, speedrun, speedrunning</PackageTags>
 		<Nullable>enable</Nullable>
+		<Platforms>AnyCPU;x64;x86;ARM64</Platforms>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Platform)' == 'ARM64'">
+		<RuntimeIdentifier>win-arm64</RuntimeIdentifier>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -43,29 +48,85 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Shipwreck.Phash" Version="0.5.0" />
+		<PackageReference Include="Google.Protobuf" Version="3.29.3" />
+		<PackageReference Include="Grpc.Tools" Version="2.70.0" PrivateAssets="All" />
+<PackageReference Include="Shipwreck.Phash" Version="0.5.0" />
 		<PackageReference Include="Shipwreck.Phash.Bitmaps" Version="0.5.0" />
 		<PackageReference Include="WinCopies.WindowsAPICodePack.Shell" Version="2.10.2" />
-		<PackageReference Include="Xabe.FFmpeg" Version="5.1.0" />
-		<PackageReference Include="Xabe.FFmpeg.Downloader" Version="5.1.0" />
+		<PackageReference Include="FFMediaToolkit" Version="4.8.1" />
+		<PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Protobuf Include="proto\project.proto" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<Resource Include="icon\icon_32.png" />
 	</ItemGroup>
 
+	<PropertyGroup>
+		<IsArm64 Condition="$(RuntimeIdentifier.Contains('arm64'))">true</IsArm64>
+		<NativeArch Condition="'$(IsArm64)' == 'true'">arm64</NativeArch>
+		<NativeArch Condition="'$(IsArm64)' != 'true'">x64</NativeArch>
+		<FFmpegDir>$(MSBuildProjectDirectory)\ffmpeg-$(NativeArch)</FFmpegDir>
+		<MpvDir>$(MSBuildProjectDirectory)\mpv-$(NativeArch)</MpvDir>
+	</PropertyGroup>
+
+	<!-- x64 native dependencies -->
+	<PropertyGroup Condition="'$(IsArm64)' != 'true'">
+		<FFmpegArchiveName>ffmpeg-n7.1-latest-win64-gpl-shared-7.1</FFmpegArchiveName>
+		<FFmpegUrl>https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$(FFmpegArchiveName).zip</FFmpegUrl>
+		<FFmpegArchiveExt>zip</FFmpegArchiveExt>
+		<FFmpegBinSubDir>$(FFmpegArchiveName)\bin</FFmpegBinSubDir>
+		<MpvArchive>mpv-dev-x86_64-v3-20260307-git-f9190e5.7z</MpvArchive>
+	</PropertyGroup>
+
+	<!-- ARM64 native dependencies -->
+	<PropertyGroup Condition="'$(IsArm64)' == 'true'">
+		<FFmpegArchiveName>ffmpeg-7.1-full-shared-win-arm64</FFmpegArchiveName>
+		<FFmpegUrl>https://github.com/tordona/ffmpeg-win-arm64/releases/download/7.1/$(FFmpegArchiveName).7z</FFmpegUrl>
+		<FFmpegArchiveExt>7z</FFmpegArchiveExt>
+		<FFmpegBinSubDir>bin</FFmpegBinSubDir>
+		<MpvArchive>mpv-dev-aarch64-20260307-git-f9190e5.7z</MpvArchive>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<MpvUrl>https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20260307/$(MpvArchive)</MpvUrl>
+	</PropertyGroup>
+
 	<ItemGroup>
-		<None Update="ffmpeg\ffmpeg.exe">
+		<Content Include="ffmpeg-$(NativeArch)\*.dll">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="ffmpeg\ffprobe.exe">
+			<Link>ffmpeg\%(Filename)%(Extension)</Link>
+		</Content>
+		<Content Include="mpv-$(NativeArch)\libmpv-2.dll">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
+			<Link>mpv\libmpv-2.dll</Link>
+		</Content>
 		<None Update="Properties\Settings.settings">
 			<Generator>SettingsSingleFileGenerator</Generator>
 			<LastGenOutput>Settings.Designer.cs</LastGenOutput>
 		</None>
 	</ItemGroup>
+
+	<Target Name="DownloadFFmpeg" BeforeTargets="PreBuildEvent" Condition="!Exists('$(FFmpegDir)/ffmpeg.exe')">
+		<Message Importance="high" Text="Downloading FFmpeg 7 shared build ($(FFmpegArchiveName))..." />
+		<!-- x64: zip archive on Windows -->
+		<Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;$$tmp = Join-Path ([IO.Path]::GetTempPath()) 'unload-ffmpeg'; New-Item -ItemType Directory -Force -Path $$tmp,'$(FFmpegDir)' | Out-Null; Invoke-WebRequest -Uri '$(FFmpegUrl)' -OutFile (Join-Path $$tmp 'ffmpeg.zip'); Expand-Archive (Join-Path $$tmp 'ffmpeg.zip') $$tmp -Force; Copy-Item (Join-Path $$tmp '$(FFmpegBinSubDir)\*') '$(FFmpegDir)' -Force; Remove-Item $$tmp -Recurse -Force&quot;" Condition="'$(OS)' == 'Windows_NT' AND '$(FFmpegArchiveExt)' == 'zip'" />
+		<!-- ARM64: 7z archive on Windows -->
+		<Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;$$tmp = Join-Path ([IO.Path]::GetTempPath()) 'unload-ffmpeg'; New-Item -ItemType Directory -Force -Path $$tmp,'$(FFmpegDir)' | Out-Null; $$archive = Join-Path $$tmp 'ffmpeg.7z'; Invoke-WebRequest -Uri '$(FFmpegUrl)' -OutFile $$archive; $$7z = if (Get-Command 7zz -ErrorAction SilentlyContinue) { '7zz' } elseif (Get-Command 7z -ErrorAction SilentlyContinue) { '7z' } elseif (Test-Path 'C:\Program Files\7-Zip\7z.exe') { 'C:\Program Files\7-Zip\7z.exe' } else { $$null }; if (-not $$7z) { throw '7-Zip is required to extract FFmpeg ARM64. Install from https://7-zip.org' }; &amp; $$7z x $$archive -o$$tmp -y | Out-Null; Copy-Item (Join-Path $$tmp '$(FFmpegBinSubDir)\*') '$(FFmpegDir)' -Force; Remove-Item $$tmp -Recurse -Force&quot;" Condition="'$(OS)' == 'Windows_NT' AND '$(FFmpegArchiveExt)' == '7z'" />
+		<!-- x64: zip archive on macOS/Linux -->
+		<Exec Command="tmp=&quot;/tmp/unload-ffmpeg&quot; &amp;&amp; mkdir -p &quot;$$tmp&quot; &quot;$(FFmpegDir)&quot; &amp;&amp; curl -sL &quot;$(FFmpegUrl)&quot; -o &quot;$$tmp/ffmpeg.zip&quot; &amp;&amp; unzip -qo &quot;$$tmp/ffmpeg.zip&quot; -d &quot;$$tmp&quot; &amp;&amp; cp &quot;$$tmp/$(FFmpegArchiveName)/bin/&quot;* &quot;$(FFmpegDir)/&quot; &amp;&amp; rm -rf &quot;$$tmp&quot;" Condition="'$(OS)' != 'Windows_NT' AND '$(FFmpegArchiveExt)' == 'zip'" />
+		<!-- ARM64: 7z archive on macOS/Linux -->
+		<Exec Command="tmp=&quot;/tmp/unload-ffmpeg&quot; &amp;&amp; mkdir -p &quot;$$tmp&quot; &quot;$(FFmpegDir)&quot; &amp;&amp; curl -sL &quot;$(FFmpegUrl)&quot; -o &quot;$$tmp/ffmpeg.7z&quot; &amp;&amp; 7zz x &quot;$$tmp/ffmpeg.7z&quot; -o&quot;$$tmp&quot; -y &amp;&amp; cp &quot;$$tmp/bin/&quot;* &quot;$(FFmpegDir)/&quot; &amp;&amp; rm -rf &quot;$$tmp&quot;" Condition="'$(OS)' != 'Windows_NT' AND '$(FFmpegArchiveExt)' == '7z'" />
+	</Target>
+
+	<Target Name="DownloadMpv" BeforeTargets="PreBuildEvent" Condition="!Exists('$(MpvDir)\libmpv-2.dll')">
+		<Message Importance="high" Text="Downloading libmpv..." />
+		<Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;$$tmp = Join-Path ([IO.Path]::GetTempPath()) 'unload-mpv'; New-Item -ItemType Directory -Force -Path $$tmp,'$(MpvDir)' | Out-Null; $$archive = Join-Path $$tmp '$(MpvArchive)'; Invoke-WebRequest -Uri '$(MpvUrl)' -OutFile $$archive -UserAgent 'Mozilla/5.0'; $$7z = if (Get-Command 7zz -ErrorAction SilentlyContinue) { '7zz' } elseif (Get-Command 7z -ErrorAction SilentlyContinue) { '7z' } elseif (Test-Path 'C:\Program Files\7-Zip\7z.exe') { 'C:\Program Files\7-Zip\7z.exe' } else { $$null }; if (-not $$7z) { throw '7-Zip is required to extract libmpv. Install from https://7-zip.org' }; &amp; $$7z x $$archive -o$$tmp -y | Out-Null; Copy-Item (Join-Path $$tmp 'libmpv-2.dll') '$(MpvDir)' -Force; Remove-Item $$tmp -Recurse -Force&quot;" Condition="'$(OS)' == 'Windows_NT'" />
+		<Exec Command="tmp=&quot;/tmp/unload-mpv&quot; &amp;&amp; mkdir -p &quot;$$tmp&quot; &quot;$(MpvDir)&quot; &amp;&amp; curl -sL -A 'Mozilla/5.0' &quot;$(MpvUrl)&quot; -o &quot;$$tmp/$(MpvArchive)&quot; &amp;&amp; 7zz x &quot;$$tmp/$(MpvArchive)&quot; -o&quot;$$tmp&quot; -y &amp;&amp; cp &quot;$$tmp/libmpv-2.dll&quot; &quot;$(MpvDir)/&quot; &amp;&amp; rm -rf &quot;$$tmp&quot;" Condition="'$(OS)' != 'Windows_NT'" />
+	</Target>
 
 	<ItemGroup>
 		<Page Update="ConvertWindow.xaml">

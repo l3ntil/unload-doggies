@@ -6,6 +6,11 @@ namespace unload {
         public int MinFrames { get; set; } = 1;
         public int MaxFrames { get; set; } = 0;
         public string Label { get; set; } = "";
+        public double CropTop { get; set; }
+        public double CropBottom { get; set; }
+        public double CropLeft { get; set; }
+        public double CropRight { get; set; }
+        public double MinSimilarity { get; set; }
     }
 
     public class SavedProjectState {
@@ -19,10 +24,10 @@ namespace unload {
         public int EndFrame { get; set; }
         public string? ProjectStateName { get; set; }
         public List<DetectedLoadData>? DetectedLoads { get; set; }
-        public Dictionary<int, string>? HashedFrames { get; set; }
-        public double MinSimilarity { get; set; }
-        public int MinLoadFrames { get; set; }
+        public Dictionary<string, Dictionary<int, string>>? HashedFrameSets { get; set; }
         public int BridgeGapFrames { get; set; }
+        public float[]? FrameStillness { get; set; }
+        public byte[]? FrameColors { get; set; }
     }
 
     public class DetectedLoadData {

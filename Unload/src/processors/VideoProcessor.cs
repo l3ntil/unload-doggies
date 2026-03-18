@@ -1,46 +1,50 @@
 using System;
 using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using Xabe.FFmpeg;
-using Xabe.FFmpeg.Downloader;
+using System.Runtime.InteropServices;
+using FFMediaToolkit;
 
 namespace unload {
     public static class VideoProcessor {
-        private const string FFMPEG_PATH = "./ffmpeg";
+        private const string FFMPEG_PATH = "ffmpeg";
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern int AddDllDirectory(string newDirectory);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetDefaultDllDirectories(int directoryFlags);
+
+        private const int LOAD_LIBRARY_SEARCH_DEFAULT_DIRS = 0x00001000;
+
+        private static bool _initialized;
 
         public static void SetFFMpegPath() {
-            FFmpeg.SetExecutablesPath(FFMPEG_PATH);
-#if DEBUG
-            FFmpegDownloader.GetLatestVersion(FFmpegVersion.Official, FFmpeg.ExecutablesPath);
-#endif
-        }
+            if (_initialized) return;
 
-        public static async Task<IConversionResult> ConvertToImageSequence(string inputPath, string outputPath, TimeSpan startTime,
-            TimeSpan endTime, int frameWidth, int frameHeight, double fps, CancellationTokenSource cts, Action<double> onProgress) {
-            IMediaInfo info = await FFmpeg.GetMediaInfo(inputPath).ConfigureAwait(false);
-            IVideoStream videoStream = info.VideoStreams.FirstOrDefault()
-                ?? throw new InvalidOperationException("The selected file contains no video streams.");
+            string fullPath = Path.Combine(AppContext.BaseDirectory, FFMPEG_PATH);
 
-            IConversion conversion = FFmpeg.Conversions.New()
-                .AddStream(videoStream)
-                .AddParameter("-hwaccel auto", ParameterPosition.PreInput)
-                .AddParameter($"-ss {startTime}", ParameterPosition.PreInput)
-                .AddParameter($"-to {endTime}")
-                .AddParameter($"-s {frameWidth}x{frameHeight}")
-                .AddParameter("-an -sn -dn")
-                .AddParameter("-threads 0")
-                .AddParameter("-q:v 5")
-                .SetFrameRate(fps)
-                .SetVideoSyncMethod(VideoSyncMethod.cfr)
-                .SetOutput(Path.Join(outputPath, "%d.jpg"));
+            // Add the ffmpeg subdirectory to the DLL search path.
+            SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+            AddDllDirectory(fullPath);
 
-            conversion.OnProgress += (_, args) => {
-                onProgress(Math.Round(args.Duration.TotalSeconds / endTime.TotalSeconds * 100, 2));
-            };
+            FFmpegLoader.FFmpegPath = fullPath;
 
-            return await conversion.Start(cts.Token);
+            // Load native libraries eagerly to surface missing-DLL errors early.
+            try {
+                FFmpegLoader.LoadFFmpeg();
+                _initialized = true;
+            }
+            catch (Exception ex) {
+                string[] dlls = Directory.Exists(fullPath)
+                    ? Directory.GetFiles(fullPath, "*.dll")
+                    : Array.Empty<string>();
+                string found = dlls.Length > 0
+                    ? string.Join(", ", Array.ConvertAll(dlls, Path.GetFileName))
+                    : "(none)";
+
+                throw new DllNotFoundException(
+                    $"FFmpeg load failed.\n\nPath: {fullPath}\nExists: {Directory.Exists(fullPath)}\nDLLs found: {found}\n\nError: {ex.GetType().Name}: {ex.Message}",
+                    ex);
+            }
         }
     }
 }

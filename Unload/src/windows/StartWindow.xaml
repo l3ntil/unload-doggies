@@ -35,15 +35,19 @@
                 <ColumnDefinition Width="auto"/>
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" HorizontalAlignment="Right">           
-                <Hyperlink NavigateUri="https://github.com/milankarman/Unload" RequestNavigate="Hyperlink_RequestNavigate">
-                    GitHub (upstream)
+            <TextBlock Grid.Column="0" HorizontalAlignment="Right">
+                <Hyperlink NavigateUri="https://gitlab.com/dogstuff/unload-doggies" RequestNavigate="Hyperlink_RequestNavigate">
+                    GitLab (Doggies)
                 </Hyperlink>
             </TextBlock>
             <Image Grid.Column="1" Source="../../icon/icon.png" Height="64" Margin="10,10,10,10"/>
-            <TextBlock Grid.Column="2" HorizontalAlignment="Left">           
+            <TextBlock Grid.Column="2" HorizontalAlignment="Left">
                 <Hyperlink NavigateUri="https://github.com/milankarman/Unload#usage" RequestNavigate="Hyperlink_RequestNavigate">
                     Usage (upstream)
+                </Hyperlink>
+                <LineBreak/>
+                <Hyperlink NavigateUri="https://github.com/milankarman/Unload" RequestNavigate="Hyperlink_RequestNavigate">
+                    GitHub (upstream)
                 </Hyperlink>
             </TextBlock>
         </Grid>
@@ -51,11 +55,9 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*"/>
                 <ColumnDefinition Width="1*"/>
-                <ColumnDefinition Width="auto"/>
             </Grid.ColumnDefinitions>
-            <Button Grid.Column="0" x:Name="btnConvert" Margin="0,0,5,0" Content="Convert &amp; Load" Click="btnConvert_Click"/>
-            <Button Grid.Column="1" x:Name="btnLoad" Margin="5,0,5,0" Content="Load" Click="btnLoad_Click"/>
-            <Button Grid.Column="2" x:Name="btnStartSettings" Margin="5,0,0,0" Content="⚙" Click="btnStartSettings_Click"/>
+            <Button Grid.Column="0" x:Name="btnLoadVideo" Content="Load Video" Margin="0,0,5,0" Click="btnLoadVideo_Click"/>
+            <Button Grid.Column="1" x:Name="btnOpenProject" Content="Open Project" Margin="5,0,0,0" Click="btnOpenProject_Click"/>
         </Grid>
         <Grid Grid.Row="2" Margin="10,10,10,10">
             <GroupBox x:Name="groupPreviousVideos" Header="Previously Loaded Videos">

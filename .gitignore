@@ -34,6 +34,13 @@ bld/
 
 # FFMpeg binaries
 ffmpeg/
+ffmpeg-x64/
+ffmpeg-arm64/
+
+# libmpv binaries
+mpv/
+mpv-x64/
+mpv-arm64/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/

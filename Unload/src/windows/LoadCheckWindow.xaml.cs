@@ -1,18 +1,15 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
-using System.Threading.Tasks;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using unload.Properties;
-using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace unload {
     public partial class LoadCheckWindow : Window, INotifyPropertyChanged {
@@ -27,10 +24,14 @@ namespace unload {
 
         private bool returningToMainWindow;
         private bool updatingLoad;
-        private double zoomScale = 1.0;
+        private TimelineContext timelineCtx = null!;
 
         private readonly int largeStepSize = 100;
-        private readonly HashSet<string> shownFrameWarnings = new();
+
+        private VideoFrameReader? frameReader;
+
+        private float[]? frameDifferences;
+        private CancellationTokenSource? diffComputeCts;
 
         public int LoadNumber {
             get => loadIndex + 1;
@@ -51,7 +52,7 @@ namespace unload {
             get => startFrame;
             set {
                 EnsureAtLeastOneDetectedLoad(false);
-                startFrame = Math.Clamp(value, 1, project.totalFrames);
+                startFrame = Math.Clamp(value, 1, endFrame);
                 ShowStartFrame(startFrame);
 
                 DetectedLoad load = project.DetectedLoads[loadIndex];
@@ -73,7 +74,7 @@ namespace unload {
             get => endFrame;
             set {
                 EnsureAtLeastOneDetectedLoad(false);
-                endFrame = project.ClampEndFrame(loadIndex, value);
+                endFrame = Math.Clamp(value, startFrame, project.totalFrames);
                 ShowEndFrame(endFrame);
 
                 DetectedLoad load = project.DetectedLoads[loadIndex];
@@ -91,15 +92,22 @@ namespace unload {
             }
         }
 
-        public LoadCheckWindow(Project _project, MainWindow _mainWindow) {
+        public LoadCheckWindow(Project _project, MainWindow _mainWindow, float[]? precomputedDiffs = null) {
             project = _project;
             mainWindow = _mainWindow;
+            frameDifferences = precomputedDiffs;
 
             Owner = _mainWindow;
 
             InitializeComponent();
             DataContext = this;
             Title += $" - {AppVersion.TitleVersion} - Load Checking";
+
+            timelineCtx = new TimelineContext(
+                canvasFrameTicks, canvasStartEndMarkers, canvasDiffGraph, canvasLoadBars,
+                timelineScrollViewer, timelineScrollBar, gridTimeline,
+                sliderTimeline, txtFrameLeft, txtFrameRight, txtZoomPercent,
+                project);
 
             largeStepSize = Settings.Default.LargeAdjustmentStepSize;
 
@@ -116,8 +124,21 @@ namespace unload {
             txtEndFrame.PreviewTextInput += TextBoxValidator.ForceInteger;
             txtStepSize.PreviewTextInput += TextBoxValidator.ForceInteger;
 
-            canvasLoadBars.SizeChanged += (s, e) => UpdateLoadBars();
-            timelineScrollViewer.SizeChanged += (s, e) => UpdateZoom(zoomScale);
+            Loaded += (s, e) => {
+                InitializeFrameReader();
+                ShowStartFrame(startFrame);
+                ShowEndFrame(endFrame);
+
+                if (frameDifferences != null)
+                    TimelineRenderer.DrawDiffGraph(timelineCtx, frameDifferences);
+                else
+                    ComputeFrameDifferencesAsync();
+            };
+
+            canvasLoadBars.SizeChanged += (s, e) => TimelineRenderer.DrawLoadBars(timelineCtx, loadIndex);
+            canvasFrameTicks.SizeChanged += (s, e) => { TimelineRenderer.DrawFrameTicks(timelineCtx); TimelineRenderer.DrawStartEndMarkers(timelineCtx, project.UsedStartFrame, project.UsedEndFrame); };
+            canvasDiffGraph.SizeChanged += (s, e) => TimelineRenderer.DrawDiffGraph(timelineCtx, frameDifferences);
+            timelineScrollViewer.SizeChanged += (s, e) => UpdateZoom(timelineCtx.ZoomScale);
 
             EnsureAtLeastOneDetectedLoad(true);
             UpdateDetectedLoads();
@@ -129,76 +150,51 @@ namespace unload {
         }
 
         private void EnsureAtLeastOneDetectedLoad(bool showWarning) {
-            if (project.DetectedLoads.Count > 0) {
-                return;
-            }
+            if (project.DetectedLoads.Count > 0) return;
 
             project.DetectedLoads.Add(new DetectedLoad(1, 1, 1));
             loadIndex = 0;
 
-            if (showWarning) {
-                Graceful.ShowWarning(
-                    "No detected loads were available. A placeholder load was created so you can continue.",
-                    "Warning");
-            }
+            if (showWarning)
+                Graceful.ShowWarning("No detected loads were available, so a placeholder was created.", "Warning");
         }
 
-        private void WarnFrameLoadIssue(string context, int frameIndex, Exception ex) {
-            string warningKey = $"{context}:{frameIndex}";
-            if (shownFrameWarnings.Add(warningKey)) {
-                Graceful.ShowWarning(
-                    $"Failed to load frame {frameIndex} for {context}.",
-                    "Warning",
-                    ex);
-            }
+        private void InitializeFrameReader() {
+            if (project.videoPath == null || !File.Exists(project.videoPath)) return;
+
+            frameReader = new VideoFrameReader(project.videoPath, project.fps, project.totalFrames);
         }
 
-        private async void SetFrameImage(Image imageControl, int frameIndex, string context) {
+        private void ShowFrameOnImage(System.Windows.Controls.Image target, int frameIndex) {
+            if (frameReader == null) return;
+
+            frameIndex = Math.Clamp(frameIndex, 1, project.totalFrames);
+
             try {
-                string path = Path.Join(project.framesDirectory, $"{frameIndex}.jpg");
-
-                BitmapImage bitmap = await Task.Run(() => {
-                    var bmp = new BitmapImage();
-                    bmp.BeginInit();
-                    bmp.UriSource = new Uri(path);
-                    bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.EndInit();
-                    bmp.Freeze();
-                    return bmp;
-                });
-
-                imageControl.Source = bitmap;
+                var raw = frameReader.DecodeFrameRaw(frameIndex);
+                target.Source = VideoFrameReader.RawToWriteableBitmap(raw.raw, raw.w, raw.h, raw.stride);
             }
-            catch (Exception ex) {
-                imageControl.Source = null;
-                WarnFrameLoadIssue(context, frameIndex, ex);
-            }
+            catch { }
         }
 
         private void ShowLoadScreen(int loadIndex) {
             DetectedLoad load = project.DetectedLoads[loadIndex];
-            StartFrame = load.StartFrame;
-            EndFrame = load.EndFrame;
+            startFrame = load.StartFrame;
+            endFrame = load.EndFrame;
+            ShowStartFrame(startFrame);
+            ShowEndFrame(endFrame);
+            OnPropertyChanged(nameof(StartFrame));
+            OnPropertyChanged(nameof(EndFrame));
         }
 
         private void ShowStartFrame(int frameIndex) {
-            SetFrameImage(imgStartFrame, frameIndex, "load start");
-
-            if (frameIndex > 1) {
-                SetFrameImage(imgStartFrameBefore, frameIndex - 1, "frame before load start");
-            } else {
-                imgStartFrameBefore.Source = null;
-            }
+            ShowFrameOnImage(imageStartFrame, frameIndex);
+            ShowFrameOnImage(imageStartFrameBefore, frameIndex - 1);
         }
 
         private void ShowEndFrame(int frameIndex) {
-            SetFrameImage(imgEndFrame, frameIndex, "load end");
-
-            if (frameIndex < project.totalFrames) {
-                SetFrameImage(imgEndFrameAfter, frameIndex + 1, "frame after load end");
-            } else {
-                imgEndFrameAfter.Source = null;
-            }
+            ShowFrameOnImage(imageEndFrame, frameIndex);
+            ShowFrameOnImage(imageEndFrameAfter, frameIndex + 1);
         }
 
         private void ShowLoadInfo(int frameIndex) {
@@ -244,47 +240,18 @@ namespace unload {
             for (int i = 0; i < project.DetectedLoads.Count; i++) {
                 LoadHighlighter.HighlightItem(lbxLoads, i, i == loadIndex);
             }
-            UpdateLoadBars();
+
+            TimelineRenderer.DrawLoadBars(timelineCtx, loadIndex);
         }
 
-        private static readonly SolidColorBrush loadBarBrush = new(
-            (Color)ColorConverter.ConvertFromString("#E8A317"));
-
-        private static readonly SolidColorBrush loadBarActiveBrush = new(
-            (Color)ColorConverter.ConvertFromString("#FFB829"));
-
         private void UpdateZoom(double newScale, double? targetFraction = null, double? mouseXInViewport = null) {
-            zoomScale = Math.Clamp(newScale, 1.0, 20000.0);
-            txtZoomPercent.Text = $"{(int)Math.Round(zoomScale * 100)}%";
-
-            double baseWidth = timelineScrollViewer.ActualWidth;
-            if (baseWidth > 0) {
-                double newWidth = baseWidth * zoomScale;
-                gridTimeline.Width = newWidth;
-                gridTimeline.UpdateLayout();
-
-                if (targetFraction.HasValue && mouseXInViewport.HasValue) {
-                    double newOffset = targetFraction.Value * newWidth - mouseXInViewport.Value;
-                    timelineScrollViewer.ScrollToHorizontalOffset(newOffset);
-                } else {
-                    double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
-                                      (sliderTimeline.Maximum - sliderTimeline.Minimum);
-                    double thumbOffset = fraction * newWidth;
-                    double viewportHalf = timelineScrollViewer.ViewportWidth / 2;
-                    timelineScrollViewer.ScrollToHorizontalOffset(thumbOffset - viewportHalf);
-                }
-            }
-
-            UpdateLoadBars();
+            TimelineRenderer.ApplyZoom(timelineCtx, newScale, targetFraction, mouseXInViewport);
+            TimelineRenderer.RedrawTimeline(timelineCtx, loadIndex, frameDifferences, project.UsedStartFrame, project.UsedEndFrame);
         }
 
         private void timelineScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e) {
-            UpdateLoadBars();
-            timelineScrollBar.Maximum = timelineScrollViewer.ScrollableWidth;
-            timelineScrollBar.ViewportSize = timelineScrollViewer.ViewportWidth;
-            timelineScrollBar.Value = timelineScrollViewer.HorizontalOffset;
-            timelineScrollBar.Visibility = timelineScrollViewer.ScrollableWidth > 0
-                ? Visibility.Visible : Visibility.Hidden;
+            TimelineRenderer.RedrawTimeline(timelineCtx, loadIndex, frameDifferences, project.UsedStartFrame, project.UsedEndFrame);
+            TimelineRenderer.SyncScrollBar(timelineCtx);
         }
 
         private void timelineScrollBar_Scroll(object sender, System.Windows.Controls.Primitives.ScrollEventArgs e) =>
@@ -296,44 +263,14 @@ namespace unload {
             double contentWidth = gridTimeline.Width > 0 ? gridTimeline.Width : gridTimeline.ActualWidth;
             double fraction = contentWidth > 0 ? Math.Clamp(mouseXInContent / contentWidth, 0, 1) : 0.5;
 
-            double newScale = e.Delta > 0 ? zoomScale * 1.1 : zoomScale / 1.1;
+            double newScale = e.Delta > 0 ? timelineCtx.ZoomScale * 1.1 : timelineCtx.ZoomScale / 1.1;
             UpdateZoom(newScale, fraction, mouseXInViewport);
             e.Handled = true;
-        }
-
-        private void UpdateLoadBars() {
-            canvasLoadBars.Children.Clear();
-
-            if (project.DetectedLoads.Count == 0 || project.totalFrames <= 0) return;
-
-            double contentWidth = gridTimeline.Width > 0 ? gridTimeline.Width : gridTimeline.ActualWidth;
-            if (contentWidth <= 0) return;
-
-            double trackLength = contentWidth - 20;
-            if (trackLength <= 0) return;
-
-            for (int i = 0; i < project.DetectedLoads.Count; i++) {
-                DetectedLoad load = project.DetectedLoads[i];
-
-                double left = 10 + (double)load.StartFrame / project.totalFrames * trackLength;
-                double right = 10 + (double)load.EndFrame / project.totalFrames * trackLength;
-                double width = Math.Max(right - left, 2);
-
-                var bar = new Rectangle {
-                    Width = width,
-                    Height = 18,
-                    Fill = i == loadIndex ? loadBarActiveBrush : loadBarBrush
-                };
-
-                Canvas.SetLeft(bar, left);
-                canvasLoadBars.Children.Add(bar);
-            }
         }
 
         private void UpdateVideoTime(DetectedLoad load) {
             TimeSpan startTime = TimeSpan.FromSeconds(load.StartFrame / project.fps);
             TimeSpan endTime = TimeSpan.FromSeconds(load.EndFrame / project.fps);
-
             txtVideoTime.Text = $"{startTime:mm\\:ss\\.fff} - {endTime:mm\\:ss\\.fff}";
         }
 
@@ -342,26 +279,12 @@ namespace unload {
 
             DetectedLoad load = project.DetectedLoads[loadIndex];
             sliderTimeline.Value = load.StartFrame;
-            ScrollTimelineToThumb();
-        }
-
-        private void ScrollTimelineToThumb() {
-            if (zoomScale <= 1.0) return;
-
-            double fraction = (sliderTimeline.Value - sliderTimeline.Minimum) /
-                              (sliderTimeline.Maximum - sliderTimeline.Minimum);
-            double thumbX = fraction * gridTimeline.ActualWidth;
-            double viewLeft = timelineScrollViewer.HorizontalOffset;
-            double viewRight = viewLeft + timelineScrollViewer.ViewportWidth;
-
-            if (thumbX >= viewLeft && thumbX <= viewRight) return;
-
-            double target = thumbX < viewLeft ? thumbX : thumbX - timelineScrollViewer.ViewportWidth;
-            timelineScrollViewer.ScrollToHorizontalOffset(Math.Clamp(target, 0, timelineScrollViewer.ScrollableWidth));
+            TimelineRenderer.ScrollTimelineToThumb(timelineCtx);
         }
 
         private void sliderTimeline_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) {
             DependencyObject? hit = e.OriginalSource as DependencyObject;
+
             while (hit != null) {
                 if (hit is Thumb) return;
                 hit = VisualTreeHelper.GetParent(hit);
@@ -369,6 +292,7 @@ namespace unload {
 
             double clickX = e.GetPosition(sliderTimeline).X;
             double sliderWidth = sliderTimeline.ActualWidth;
+
             if (sliderWidth <= 0) return;
 
             double margin = 10;
@@ -412,16 +336,11 @@ namespace unload {
                 }
             }
 
-            if (closestIndex != loadIndex) {
-                LoadNumber = closestIndex + 1;
-            }
+            if (closestIndex != loadIndex) LoadNumber = closestIndex + 1;
         }
 
         private int GetStepSizeFrames() {
-            if (!Graceful.TryGetInt(txtStepSize, "adjustment step size", out int milliseconds, 1, null, false)) {
-                return 1;
-            }
-
+            if (!Graceful.TryGetInt(txtStepSize, "adjustment step size", out int milliseconds, 1, null, false)) return 1;
             double frames = project.fps / (1000d / milliseconds);
             return Math.Max(1, (int)Math.Round(frames));
         }
@@ -447,7 +366,8 @@ namespace unload {
         private void btnEndFrameForwardFar_Click(object sender, RoutedEventArgs e) => EndFrame += GetStepSizeFrames();
 
         private void btnDLoadAdd_Click(object sender, RoutedEventArgs e) {
-            var load = new DetectedLoad(0, 1, 1);
+            int activeStart = project.DetectedLoads[loadIndex].StartFrame;
+            var load = new DetectedLoad(0, activeStart, activeStart);
             project.DetectedLoads.Add(load);
             UpdateDetectedLoads(load);
         }
@@ -457,29 +377,29 @@ namespace unload {
         }
 
         private void btnDLoadDelete_Click(object sender, RoutedEventArgs e) {
-            Button cmd = (Button)sender;
-            if (cmd.DataContext is DetectedLoad load) {
-                project.DetectedLoads.Remove(load);
+            if (((Button)sender).DataContext is not DetectedLoad load) return;
 
-                if (project.DetectedLoads.Count == 0) project.DetectedLoads.Add(new DetectedLoad(0, 1, 1));
-                if (load.Number == LoadNumber) LoadNumber--;
+            project.DetectedLoads.Remove(load);
 
-                UpdateDetectedLoads();
-            }
+            if (project.DetectedLoads.Count == 0) project.DetectedLoads.Add(new DetectedLoad(0, 1, 1));
+
+            if (load.Number == LoadNumber) LoadNumber--;
+
+            UpdateDetectedLoads();
         }
 
         private void btnRemoveLoad_Click(object sender, RoutedEventArgs e) {
             project.DetectedLoads.RemoveAt(loadIndex);
 
             if (project.DetectedLoads.Count == 0) project.DetectedLoads.Add(new DetectedLoad(0, 1, 1));
+
             LoadNumber--;
 
             UpdateDetectedLoads();
         }
 
-        private void btnToggleRight_Click(object sender, RoutedEventArgs e) {
+        private void btnToggleRight_Click(object sender, RoutedEventArgs e) =>
             SetRightPanelCollapsed(gridRight.Visibility == Visibility.Visible);
-        }
 
         private void SetRightPanelCollapsed(bool collapsed) {
             if (collapsed) {
@@ -497,7 +417,7 @@ namespace unload {
 
             gridRight.Visibility = Visibility.Visible;
             colRight.MinWidth = 200;
-            colRight.Width = new GridLength(300);
+            colRight.Width = new GridLength(350);
             splitterRight.Visibility = Visibility.Visible;
             colSplitter.Width = GridLength.Auto;
             btnToggleRight.Content = "►";
@@ -520,9 +440,7 @@ namespace unload {
         }
 
         private void SaveSettings() {
-            if (!Graceful.TryGetInt(txtStepSize, "adjustment step size", out int stepSize, 1)) {
-                return;
-            }
+            if (!Graceful.TryGetInt(txtStepSize, "adjustment step size", out int stepSize, 1)) return;
 
             Settings.Default.LargeAdjustmentStepSize = stepSize;
 
@@ -535,11 +453,22 @@ namespace unload {
         }
 
         private void Window_Closing(object sender, CancelEventArgs e) {
-            if (returningToMainWindow) return;
+            diffComputeCts?.Cancel();
+            diffComputeCts?.Dispose();
+            diffComputeCts = null;
+
+            if (returningToMainWindow) {
+                frameReader?.Dispose();
+                frameReader = null;
+                return;
+            }
 
             mainWindow.Close();
 
-            if (mainWindow.IsVisible) e.Cancel = true;
+            if (mainWindow.IsVisible) { e.Cancel = true; return; }
+
+            frameReader?.Dispose();
+            frameReader = null;
             SaveSettings();
         }
 
@@ -549,6 +478,28 @@ namespace unload {
             BindingExpression binding = textBox.GetBindingExpression(TextBox.TextProperty);
             binding?.UpdateSource();
             e.Handled = true;
+        }
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e) {
+            if (e.OriginalSource is TextBox) return;
+
+            switch (e.Key) {
+                case Key.OemCloseBrackets:
+                    SetRightPanelCollapsed(gridRight.Visibility == Visibility.Visible);
+                    e.Handled = true;
+                    break;
+            }
+        }
+
+        private void ComputeFrameDifferencesAsync() {
+            if (project.videoPath == null) return;
+
+            diffComputeCts = CtsHelper.ReplaceCts(diffComputeCts);
+
+            TimelineRenderer.RunFrameDiffAsync(project.videoPath, project.fps, project.totalFrames, diffComputeCts, (s, _) => {
+                frameDifferences = s;
+                TimelineRenderer.DrawDiffGraph(timelineCtx, frameDifferences);
+            });
         }
 
         protected void OnPropertyChanged(string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
