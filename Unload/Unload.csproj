@@ -107,14 +107,13 @@
 		</None>
 	</ItemGroup>
 
-	<Target Name="IncludeFFmpegFiles" AfterTargets="Build;Publish" DependsOnTargets="DownloadFFmpeg">
+	<Target Name="IncludeFFmpegFiles" BeforeTargets="AssignTargetPaths" DependsOnTargets="DownloadFFmpeg">
 		<ItemGroup>
-			<FFmpegDlls Include="ffmpeg-$(NativeArch)\*.dll" />
-			<FFmpegExes Include="ffmpeg-$(NativeArch)\*.exe" />
+			<Content Include="ffmpeg-$(NativeArch)\*.dll;ffmpeg-$(NativeArch)\*.exe">
+				<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+				<Link>ffmpeg\%(Filename)%(Extension)</Link>
+			</Content>
 		</ItemGroup>
-		<MakeDir Directories="$(OutDir)ffmpeg" />
-		<Copy SourceFiles="@(FFmpegDlls)" DestinationFolder="$(OutDir)ffmpeg" SkipUnchangedFiles="true" />
-		<Copy SourceFiles="@(FFmpegExes)" DestinationFolder="$(OutDir)ffmpeg" SkipUnchangedFiles="true" />
 	</Target>
 
 	<Target Name="DownloadFFmpeg" BeforeTargets="PreBuildEvent" Condition="!Exists('$(FFmpegDir)/ffmpeg.exe')">
