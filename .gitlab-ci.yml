@@ -43,6 +43,11 @@ build-release:
         ARCH: arm64
   rules:
     - if: $CI_COMMIT_TAG
+  after_script:
+    - |
+      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        --upload-file "Unload-Doggies-${ARCH}-release.zip" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/unload/${CI_COMMIT_TAG}/Unload-Doggies-${ARCH}-release.zip"
 
 release:
   stage: release
@@ -71,6 +76,6 @@ release:
     assets:
       links:
         - name: Unload-Doggies-x64-release.zip
-          url: ${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/Unload-Doggies-x64-release.zip?job=build-release
+          url: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/unload/${CI_COMMIT_TAG}/Unload-Doggies-x64-release.zip
         - name: Unload-Doggies-arm64-release.zip
-          url: ${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/Unload-Doggies-arm64-release.zip?job=build-release
+          url: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/unload/${CI_COMMIT_TAG}/Unload-Doggies-arm64-release.zip
