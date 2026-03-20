@@ -99,6 +99,8 @@
 	<ItemGroup>
 		<Content Include="mpv-$(NativeArch)\libmpv-2.dll">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+			<CopyToPublishDirectory>Always</CopyToPublishDirectory>
+			<TargetPath>mpv\libmpv-2.dll</TargetPath>
 			<Link>mpv\libmpv-2.dll</Link>
 		</Content>
 		<None Update="Properties\Settings.settings">
@@ -109,9 +111,14 @@
 
 	<Target Name="IncludeFFmpegFiles" BeforeTargets="AssignTargetPaths" DependsOnTargets="DownloadFFmpeg">
 		<ItemGroup>
-			<Content Include="ffmpeg-$(NativeArch)\*.dll;ffmpeg-$(NativeArch)\*.exe">
+			<FfmpegPublishFile Include="ffmpeg-$(NativeArch)\*.dll;ffmpeg-$(NativeArch)\*.exe" />
+			<FfmpegPublishFile Update="@(FfmpegPublishFile)">
+				<TargetPath>ffmpeg\%(FfmpegPublishFile.Filename)%(FfmpegPublishFile.Extension)</TargetPath>
+				<Link>ffmpeg\%(FfmpegPublishFile.Filename)%(FfmpegPublishFile.Extension)</Link>
+			</FfmpegPublishFile>
+			<Content Include="@(FfmpegPublishFile)" KeepMetadata="TargetPath;Link">
 				<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-				<Link>ffmpeg\%(Filename)%(Extension)</Link>
+				<CopyToPublishDirectory>Always</CopyToPublishDirectory>
 			</Content>
 		</ItemGroup>
 	</Target>
